@@ -1,0 +1,44 @@
+# দোকানের খাতা — Electronics shop inventory, sales and baki app
+
+Owner is a shop owner in Bangladesh, **not a programmer**. Explain in simple words and say exactly what to click or paste. Chat replies to the owner are in Bengali. Code and code comments are in English. The whole app UI is simple everyday Bengali (বাকি, মাল, স্টক, লাভ).
+
+Read `AGENTS.md` too: this Next.js version differs from older ones. Check `node_modules/next/dist/docs/` before using Next APIs.
+
+## Working rules
+- Build in stages (below). After each stage: run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; fix failures; explain in simple words what works / what does not / how to test on the phone; commit to Git; **stop and wait for the owner's OK**.
+- Do not add features the owner did not ask for.
+- Ask only questions that block the work.
+- Before any signup, tell the owner about costs, free-plan limits and backups.
+
+## Tech decisions (agreed)
+- Next.js App Router + TypeScript + Tailwind. **Static export** (`output: "export"`, no server code) so hosting is free on **Cloudflare Pages**. Owner has a Cloudflare domain and will attach it after the build. Avoid dynamic routes and server features; use query strings for detail pages.
+- Supabase (free plan) for Postgres, login, private photo storage. All business rules run in **Postgres functions** (one transaction each): sale, purchase, payment, return, cancel. Use row locks so two phones cannot sell the last item; use a client-made request id so a double tap saves once.
+- Free Supabase has **no automatic backups and pauses after 7 days of inactivity**. Planned fix (Stage 6): nightly GitHub Actions dump + keep-alive, an in-app "download backup" button, a tested restore procedure.
+- Only the public anon key may be in browser code. Secrets never go in the browser or Git (`.env*` is git-ignored).
+- RLS on every table, no public sign-up, `shop_id` + members table so staff can be added later. Photos private.
+
+## Calculation rules (must never break)
+- Money = whole **poisha** integers in the Stage 1 code; in the database use `numeric`, never float.
+- Weighted average cost: `(oldQty*oldAvg + newQty*newRate) / (oldQty+newQty)`, rounded to poisha. Code: `src/lib/money.ts`.
+- Each sale line saves the average cost at sale time, so later purchases never change old profit.
+- Profit = price*qty − discount share − saved cost. Whole-sale discount is spread by line value (largest remainder, sums exactly). This is **gross profit before rent/salary**: always label it so in Bengali.
+- A baki sale counts as sale and profit on its date; cash received is shown separately.
+- Current stock must equal the sum of stock movements. Cancel and return correct stock, profit and baki and stay in history.
+- Baki payments go to the oldest unpaid sale first. Return of an item uses the cost saved on the original sale.
+- Never sell more than stock (clear Bengali message). A baki needs a customer.
+- All dates use Asia/Dhaka (`src/lib/dates.ts`). Number inputs accept Bengali and English digits (`src/lib/bn.ts`).
+- If the internet is off, say so; never pretend a sale was saved.
+- Test examples: 10 fans bought at ৳2,000 and sold at ৳2,400 → profit ৳4,000. Buy 10 at ৳100 and 10 at ৳120 → average ৳110; sell 5 at ৳150 → profit ৳200.
+
+## Stages and progress
+- [x] **Stage 1** — Project setup; clickable Bengali app with sample electronics products (localStorage only). Working: home dashboard, sale flow (cash / part / baki, discount, editable price, stock check, new customer, double-tap guard), product list/search, baki list (view only), settings to reset or remove sample data, offline banner, tests for average cost, profit, discount, stock, part payment, Dhaka dates, Bengali digits. Stubs: মাল কেনা, বাকি আদায়, রিপোর্ট.
+- [ ] Stage 2 — Database, login, products, photos, stock in.
+- [ ] Stage 3 — Sales on the database, returns, cancel, profit.
+- [ ] Stage 4 — Baki khata and payments (age groups, slow payers, call, WhatsApp reminder).
+- [ ] Stage 5 — Dashboard, rankings, reports, Excel/CSV import and export.
+- [ ] Stage 6 — Barcode scan, home-screen install (PWA), deployment, backup + restore.
+
+## Code map
+- `src/lib/` — pure logic with tests (`money.ts`, `sales.ts`, `stats.ts`, `dates.ts`, `bn.ts`), `types.ts`, `sampleData.ts` (all sample records have `isSample: true`), `store.tsx` (Stage 1 localStorage store; Stage 2 replaces it with Supabase).
+- `src/app/*` — screens. `src/components/AppShell.tsx` — bottom menu and offline banner.
+- Commands: `npm run dev`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (output in `out/`).
