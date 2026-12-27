@@ -20,7 +20,8 @@ function Stat({ label, value, tone = "blue" }: { label: string; value: string; t
 }
 
 export default function HomePage() {
-  const { state, today } = useShop();
+  const { state, today, mode } = useShop();
+  const live = mode === "live"; // sales numbers arrive in Stage 3
   const day = daySummary(state, today);
   const low = state.products.filter(isLow);
   const out = state.products.filter(isOut);
@@ -54,15 +55,23 @@ export default function HomePage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Stat label="আজকের বিক্রি" value={formatTaka(day.sales)} />
-        <Stat label="আজকের লাভ (খরচ বাদে নয়)" value={formatTaka(day.profit)} tone="green" />
-        <Stat label="আজ নগদ পেয়েছি" value={formatTaka(day.cashReceived)} tone="green" />
-        <Stat label="মোট বাকি" value={formatTaka(totalDue(state.sales))} tone="red" />
-      </div>
-      <p className="text-sm text-gray-500">
-        লাভ মানে বিক্রির দাম থেকে মালের কেনা দাম বাদ দিলে যা থাকে। দোকান ভাড়া ও বেতন এখানে ধরা নেই।
-      </p>
+      {live ? (
+        <p className="rounded-xl bg-yellow-50 p-3 text-sm text-yellow-900">
+          আজকের বিক্রি, লাভ ও বাকির হিসাব তৃতীয় ধাপে (Stage 3) আসবে।
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Stat label="আজকের বিক্রি" value={formatTaka(day.sales)} />
+            <Stat label="আজকের লাভ (খরচ বাদে নয়)" value={formatTaka(day.profit)} tone="green" />
+            <Stat label="আজ নগদ পেয়েছি" value={formatTaka(day.cashReceived)} tone="green" />
+            <Stat label="মোট বাকি" value={formatTaka(totalDue(state.sales))} tone="red" />
+          </div>
+          <p className="text-sm text-gray-500">
+            লাভ মানে বিক্রির দাম থেকে মালের কেনা দাম বাদ দিলে যা থাকে। দোকান ভাড়া ও বেতন এখানে ধরা নেই।
+          </p>
+        </>
+      )}
 
       <Stat label="স্টকে মালের দাম (কেনা দামে)" value={formatTaka(stockValue(state.products))} />
 

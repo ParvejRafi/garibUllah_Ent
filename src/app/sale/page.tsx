@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { formatNum, formatTaka, parseTakaToPoisha, toBn } from "@/lib/bn";
+import { ComingSoon } from "@/components/ComingSoon";
 import { soldCounts } from "@/lib/stats";
 import { useShop } from "@/lib/store";
 
@@ -16,6 +17,12 @@ const inputCls =
   "w-full rounded-xl border-2 border-blue-200 bg-white px-3 py-3 text-xl focus:border-blue-600 focus:outline-none";
 
 export default function SalePage() {
+  const { mode } = useShop();
+  if (mode === "live") return <ComingSoon title="বিক্রি" stage="তৃতীয় ধাপে (Stage 3)" />;
+  return <SaleScreen />;
+}
+
+function SaleScreen() {
   const { state, sell, addCustomer } = useShop();
   const [step, setStep] = useState<"pick" | "pay" | "done">("pick");
   const [query, setQuery] = useState("");

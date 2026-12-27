@@ -11,8 +11,30 @@ export interface Product {
   avgCost: number; // weighted average buying cost per unit
   stock: number;
   lowLimit: number;
-  emoji: string; // stands in for a photo in Stage 1
+  emoji: string; // stands in for a photo when there is none
   isSample: boolean;
+  // Live (database) products only:
+  photoPath?: string | null;
+  barcode?: string | null;
+  supplierId?: string | null;
+  archived?: boolean;
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  phone: string | null;
+}
+
+export interface StockMovement {
+  id: string;
+  productId: string;
+  kind: string;
+  qtyChange: number;
+  unitCost: number | null; // poisha
+  reason: string | null;
+  occurredOn: string;
+  createdAt: string;
 }
 
 export interface Customer {

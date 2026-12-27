@@ -32,7 +32,10 @@ Read `AGENTS.md` too: this Next.js version differs from older ones. Check `node_
 
 ## Stages and progress
 - [x] **Stage 1** — Project setup; clickable Bengali app with sample electronics products (localStorage only). Working: home dashboard, sale flow (cash / part / baki, discount, editable price, stock check, new customer, double-tap guard), product list/search, baki list (view only), settings to reset or remove sample data, offline banner, tests for average cost, profit, discount, stock, part payment, Dhaka dates, Bengali digits. Stubs: মাল কেনা, বাকি আদায়, রিপোর্ট.
-- [ ] Stage 2 — Database, login, products, photos, stock in.
+- [~] **Stage 2** — Built and tested locally; waiting for the owner to create the Supabase project, run the SQL, and try it. Done: `supabase/migrations/0001_stage2_core.sql` (shops, shop_members, suppliers, products with auto code P-0001, stock_movements, purchases, functions `bootstrap_shop`, `record_stock_in`, `record_stock_correction`, `stock_mismatches`, RLS on every table, column-level grants so stock/avg cost/code cannot be written directly, no deletes) and `0002_product_photos.sql` (private bucket). `src/lib/db.test.ts` runs the real SQL in PGlite (12 tests). App: login (no sign-up screen), first-run shop setup, products (add/edit/photo/supplier/barcode text/archive), stock in (purchase, opening stock, correction with reason, live avg-cost preview, recent movements).
+  - **Two modes**: no `.env.local` -> demo mode with sample data (Stage 1 behaviour). With `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_KEY` -> live mode (login + database). In live mode বিক্রি, বাকি, রিপোর্ট and the sales numbers on হোম show "coming soon" until Stages 3-5.
+  - Not yet: Excel/CSV import (Stage 5), barcode camera scan (Stage 6), best-seller ordering (needs sales).
+  - Decisions: `purchases` is one row per stock-in (single product), no purchase_lines table. `avg_cost` is numeric(14,4). Migrations are pasted by the owner into the Supabase SQL editor, in order. Tell the owner not to enter real data until Stage 6 backups exist.
 - [ ] Stage 3 — Sales on the database, returns, cancel, profit.
 - [ ] Stage 4 — Baki khata and payments (age groups, slow payers, call, WhatsApp reminder).
 - [ ] Stage 5 — Dashboard, rankings, reports, Excel/CSV import and export.

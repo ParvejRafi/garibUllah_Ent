@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ComingSoon } from "@/components/ComingSoon";
 import { formatNum, formatTaka, toBn } from "@/lib/bn";
 import { customerDues, totalDue } from "@/lib/stats";
 import { useShop } from "@/lib/store";
@@ -8,6 +9,12 @@ import { useShop } from "@/lib/store";
 type Sort = "due" | "days";
 
 export default function BakiPage() {
+  const { mode } = useShop();
+  if (mode === "live") return <ComingSoon title="বাকি খাতা" stage="চতুর্থ ধাপে (Stage 4)" />;
+  return <BakiScreen />;
+}
+
+function BakiScreen() {
   const { state, today } = useShop();
   const [sort, setSort] = useState<Sort>("due");
 

@@ -1,11 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ProductsLive } from "@/components/ProductsLive";
 import { formatNum, formatTaka } from "@/lib/bn";
 import { isLow, isOut, soldCounts } from "@/lib/stats";
 import { useShop } from "@/lib/store";
 
 export default function ProductsPage() {
+  const { mode } = useShop();
+  return mode === "live" ? <ProductsLive /> : <DemoProducts />;
+}
+
+function DemoProducts() {
   const { state } = useShop();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");

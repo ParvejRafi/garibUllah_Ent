@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { ShopProvider, useShop } from "@/lib/store";
+import { LoginScreen, SetupScreen } from "./AuthScreens";
 
 const tabs = [
   { href: "/", label: "হোম", icon: "🏠" },
@@ -24,7 +25,7 @@ function subscribeOnline(cb: () => void) {
 
 function Inner({ children }: { children: React.ReactNode }) {
   const path = usePathname() ?? "/";
-  const { ready } = useShop();
+  const { phase } = useShop();
   const online = useSyncExternalStore(
     subscribeOnline,
     () => navigator.onLine,
@@ -41,8 +42,12 @@ function Inner({ children }: { children: React.ReactNode }) {
         </div>
       )}
       <main className="flex-1 px-4 pb-28 pt-4">
-        {ready ? children : <p className="py-20 text-center text-gray-500">লোড হচ্ছে...</p>}
+        {phase === "loading" && <p className="py-20 text-center text-gray-500">লোড হচ্ছে...</p>}
+        {phase === "login" && <LoginScreen />}
+        {phase === "setup" && <SetupScreen />}
+        {phase === "ready" && children}
       </main>
+      {phase === "ready" && (
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-blue-100 bg-white">
         <ul className="mx-auto flex max-w-2xl">
           {tabs.map((t) => (
@@ -60,6 +65,7 @@ function Inner({ children }: { children: React.ReactNode }) {
           ))}
         </ul>
       </nav>
+      )}
     </div>
   );
 }
