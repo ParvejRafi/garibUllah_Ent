@@ -22,6 +22,15 @@ export function BakiLive() {
   const [sort, setSort] = useState<Sort>("due");
   const [bucket, setBucket] = useState<BucketKey | "">("");
   const [adding, setAdding] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const { state } = useShop();
+
+  async function afterDelete(name: string) {
+    setNotice(`${name} মুছে ফেলা হয়েছে ✓`);
+    setError("");
+    await load();
+    await refresh().catch(() => {});
+  }
 
   const load = useCallback(async () => {
     try {
@@ -33,7 +42,6 @@ export function BakiLive() {
   }, [today]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 
@@ -150,7 +158,7 @@ export function BakiLive() {
       )}
       <ul className="space-y-2">
         {list.map((r) => (
-          <li key={r.customerId}>
+          <li key={r.customerId} className="space-y-2">
             <Link
               href={`/customer/?id=${r.customerId}`}
               className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm"
@@ -171,9 +179,81 @@ export function BakiLive() {
                 {r.totalDue > 0 ? formatTaka(r.totalDue) : "বাকি নেই"}
               </div>
             </Link>
+            <DeleteCustomer id={r.customerId} name={r.name} onDeleted={afterDelete} onError={setError} />
           </li>
         ))}
       </ul>
+
+      <div className="pt-3">
+        <button onClick={() => setShowAll(!showAll)} className="text-lg font-bold text-blue-700 underline">
+          {showAll ? "সব গ্রাহকের তালিকা লুকান" : `সব গ্রাহকের তালিকা (${formatNum(state.customers.length)} জন)`}
+        </button>
+        {showAll && (
+          <div className="mt-2 space-y-2">
+            <p className="text-sm text-gray-500">ভুল করে যোগ করা গ্রাহক এখান থেকে মুছতে পারবেন। যার বিক্রি বা টাকা জমার হিসাব আছে তাকে মোছা যায় না।</p>
+            {state.customers.length === 0 && <p className="text-gray-500">কোনো গ্রাহক নেই।</p>}
+            {state.customers.map((c) => (
+              <div key={c.id} className="space-y-2 rounded-2xl bg-white p-3 shadow-sm">
+                <Link href={`/customer/?id=${c.id}`} className="block font-bold">
+                  {c.name}
+                  {c.phone && <span className="ml-2 text-sm font-normal text-gray-500">{toBn(c.phone)}</span>}
+                </Link>
+                <DeleteCustomer id={c.id} name={c.name} onDeleted={afterDelete} onError={setError} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Small delete button with a confirm step. Customers with sales or payments are refused by the database. */
+function DeleteCustomer({
+  id,
+  name,
+  onDeleted,
+  onError,
+}: {
+  id: string;
+  name: string;
+  onDeleted: (name: string) => void | Promise<void>;
+  onError: (message: string) => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function remove() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await db.deleteCustomer(id);
+      await onDeleted(name);
+    } catch (e) {
+      onError(`${name}: ${bengaliError(e)}`);
+      setConfirm(false);
+      setBusy(false);
+    }
+  }
+
+  if (!confirm) {
+    return (
+      <button onClick={() => setConfirm(true)} className="h-10 w-full rounded-xl bg-red-50 text-sm font-bold text-red-700">
+        🗑 মুছুন
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-2 rounded-xl bg-red-50 p-3">
+      <p className="font-bold text-red-900">&ldquo;{name}&rdquo; কে মুছে ফেলবেন? নিশ্চিত?</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={() => setConfirm(false)} className="h-11 rounded-xl bg-white font-bold">
+          না
+        </button>
+        <button onClick={remove} disabled={busy} className="h-11 rounded-xl bg-red-600 font-bold text-white disabled:opacity-60">
+          {busy ? "অপেক্ষা..." : "হ্যাঁ, মুছুন"}
+        </button>
+      </div>
     </div>
   );
 }
