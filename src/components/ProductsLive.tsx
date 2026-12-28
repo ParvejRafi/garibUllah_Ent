@@ -167,7 +167,7 @@ export function ProductsLive() {
 }
 
 function ProductForm({ product, onDone }: { product: Product | null; onDone: (message?: string) => void }) {
-  const { state, shopId, suppliers, photoUrls, refresh, addSupplier } = useShop();
+  const { state, shopId, suppliers, photoUrls, refresh, addSupplier, today } = useShop();
   const isNew = !product;
   const [name, setName] = useState(product?.name ?? "");
   const [category, setCategory] = useState(product?.category ?? "");
@@ -183,6 +183,9 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
   const [supName, setSupName] = useState("");
   const [supPhone, setSupPhone] = useState("");
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [stockText, setStockText] = useState("");
+  const [costText, setCostText] = useState("");
+  const stockRequestId = useRef(crypto.randomUUID());
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Extra fields stay hidden when adding; they open by themselves if the product already has them.
   const [showMore, setShowMore] = useState(
@@ -229,6 +232,14 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
     const low = lowText.trim() ? parseNumber(lowText) : 0;
     if (low === null) return setError("স্টক কমের সীমা ঠিক নেই।");
     if (!shopId) return setError("দোকান পাওয়া যায়নি। আবার লগইন করুন।");
+    const stockQty = isNew && stockText.trim() ? parseNumber(stockText) : 0;
+    if (stockQty === null || stockQty < 0) return setError("স্টকের সংখ্যা ঠিক নেই।");
+    let cost = 0;
+    if (stockQty > 0) {
+      const c = parseTakaToPoisha(costText);
+      if (c === null) return setError("স্টক দিলে কেনা দামও লিখুন (যেমন ২০০০)।");
+      cost = c;
+    }
 
     busyRef.current = true;
     setBusy(true);
@@ -247,8 +258,27 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
         supplierId: supplierId || null,
         photoPath,
       };
-      if (isNew) await db.createProduct(input);
-      else {
+      if (isNew) {
+        const created = await db.createProduct(input);
+        if (stockQty > 0) {
+          try {
+            await db.recordStockIn({
+              requestId: stockRequestId.current,
+              productId: created.id,
+              qty: stockQty,
+              unitCost: cost,
+              date: today,
+              supplierId: null,
+              kind: "opening",
+            });
+          } catch (e) {
+            // The product exists now; leave the form so it is not created twice.
+            await refresh().catch(() => {});
+            onDone(`পণ্য সেভ হয়েছে, কিন্তু স্টক ঢোকেনি (${bengaliError(e)})। "মাল কেনা" থেকে স্টক যোগ করুন।`);
+            return;
+          }
+        }
+      } else {
         await db.updateProduct(product.id, input);
         if (photo && product.photoPath) await db.removePhoto(product.photoPath);
       }
@@ -309,6 +339,21 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
         <span className="mb-1 block font-medium">বিক্রির দাম (৳) *</span>
         <input inputMode="decimal" value={priceText} onChange={(e) => setPriceText(e.target.value)} className={inputCls} />
       </label>
+      {isNew && (
+        <>
+          <label className="block">
+            <span className="mb-1 block font-medium">কতগুলো আছে (স্টক)</span>
+            <input inputMode="decimal" value={stockText} onChange={(e) => setStockText(e.target.value)} className={inputCls} placeholder="০" />
+          </label>
+          {stockText.trim() !== "" && (parseNumber(stockText) ?? 0) > 0 && (
+            <label className="block">
+              <span className="mb-1 block font-medium">কেনা দাম, প্রতি একটির (৳) *</span>
+              <input inputMode="decimal" value={costText} onChange={(e) => setCostText(e.target.value)} className={inputCls} />
+              <span className="mt-1 block text-sm text-gray-500">লাভ ঠিকমতো হিসাব করতে এটা লাগে।</span>
+            </label>
+          )}
+        </>
+      )}
 
       <div className="rounded-2xl bg-white p-3 shadow-sm">
         <div className="mb-2 font-medium">ছবি (না দিলেও চলবে)</div>
@@ -331,6 +376,7 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
         </div>
       </div>
 
+      {!isNew && (
       <button
         type="button"
         onClick={() => setShowMore(!showMore)}
@@ -340,8 +386,9 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
         <span>আরও তথ্য (না দিলেও চলবে)</span>
         <span>{showMore ? "▲" : "▼"}</span>
       </button>
+      )}
 
-      <div className={showMore ? "space-y-3" : "hidden"}>
+      <div className={!isNew && showMore ? "space-y-3" : "hidden"}>
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="mb-1 block font-medium">ক্যাটাগরি</span>
