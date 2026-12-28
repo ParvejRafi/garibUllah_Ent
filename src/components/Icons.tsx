@@ -71,7 +71,49 @@ export const ChevronIcon = ({ className }: P) => (
     <path d="m9 6 6 6-6 6" />
   </svg>
 );
-export const ShopIcon = ({ className }: P) => (
+// Taka sign drawn as text so it matches the app font.
+const Taka = ({ x, y, size }: { x: number; y: number; size: number }) => (
+  <text x={x} y={y} textAnchor="middle" fontSize={size} fontWeight={700} fill="currentColor" stroke="none">
+    ৳
+  </text>
+);
+
+// Home "quick actions": one clear picture each.
+// Sale: shopping bag with a taka sign (goods go out, money comes in).
+export const SellIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M5 8h14l-1.2 12.5H6.2z" />
+    <path d="M9 10V6.5a3 3 0 0 1 6 0V10" />
+    <Taka x={12} y={18.3} size={8.5} />
+  </svg>
+);
+// Buying stock: delivery truck bringing goods to the shop.
+export const TruckIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M2.5 5.5h10.5v10H2.5z" />
+    <path d="M13 9h4l3.5 3.8v2.7H13" />
+    <circle cx="6.5" cy="17.5" r="1.9" fill="currentColor" />
+    <circle cx="16.5" cy="17.5" r="1.9" fill="currentColor" />
+  </svg>
+);
+// Products: a taped parcel box.
+export const ParcelIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M3 4h18v4H3z" />
+    <path d="M4.5 8v12h15V8" />
+    <path d="M10 12h4" />
+  </svg>
+);
+// Baki book: a notebook with a taka sign on the cover.
+export const LedgerIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z" />
+    <path d="M8 3v18" />
+    <Taka x={13.5} y={15.5} size={9} />
+  </svg>
+);
+
+export const ShopIcon =({ className }: P) => (
   <svg {...base} className={className}>
     <path d="M4 9.5 5.5 4h13L20 9.5" />
     <path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0" />

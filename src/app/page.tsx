@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { BookIcon, BoxIcon, CartIcon, ChevronIcon, CoinIcon, DownloadIcon, ListIcon } from "@/components/Icons";
+import {
+  CartIcon,
+  ChevronIcon,
+  LedgerIcon,
+  ListIcon,
+  ParcelIcon,
+  SellIcon,
+  TruckIcon,
+} from "@/components/Icons";
 import { formatNum, formatTaka, toBn } from "@/lib/bn";
 import { isLow, isOut, stockValue } from "@/lib/stats";
 import { useShop } from "@/lib/store";
@@ -83,10 +91,10 @@ export default function HomePage() {
       <section>
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-500">দ্রুত কাজ</h2>
         <div className="grid grid-cols-4 gap-2">
-          <Action href="/stock-in" label="মাল কেনা" Icon={DownloadIcon} cls="bg-sky-600" />
-          <Action href="/collect" label="বাকি আদায়" Icon={CoinIcon} cls="bg-orange-500" />
-          <Action href="/products" label="পণ্য" Icon={BoxIcon} cls="bg-violet-600" />
-          <Action href="/baki" label="বাকির খাতা" Icon={BookIcon} cls="bg-rose-500" />
+          <Action href="/sale" label="বিক্রি" Icon={SellIcon} cls="bg-emerald-600" />
+          <Action href="/stock-in" label="মাল কেনা" Icon={TruckIcon} cls="bg-sky-600" />
+          <Action href="/products" label="পণ্য" Icon={ParcelIcon} cls="bg-violet-600" />
+          <Action href="/baki" label="বাকির খাতা" Icon={LedgerIcon} cls="bg-rose-500" />
         </div>
       </section>
 
