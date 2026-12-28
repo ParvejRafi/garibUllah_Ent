@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BarcodeScanner } from "./BarcodeScanner";
 import { useMemo, useRef, useState } from "react";
 import { formatNum, formatTaka, parseNumber, parseTakaToPoisha, toBn } from "@/lib/bn";
 import * as db from "@/lib/db";
@@ -25,7 +26,9 @@ export function ProductsLive() {
   const { state, archived, photoUrls } = useShop();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
-  const [editing, setEditing] = useState<Product | "new" | null>(null);
+  // Opened from the sale screen after scanning an unknown barcode: /products/?barcode=123
+  const [prefill] = useState(() => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("barcode") ?? "")));
+  const [editing, setEditing] = useState<Product | "new" | null>(prefill ? "new" : null);
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -48,6 +51,7 @@ export function ProductsLive() {
     return (
       <ProductForm
         product={editing === "new" ? null : editing}
+        initialBarcode={editing === "new" ? prefill : ""}
         onDone={(msg) => {
           setEditing(null);
           if (msg) setNotice(msg);
@@ -166,7 +170,15 @@ export function ProductsLive() {
   );
 }
 
-function ProductForm({ product, onDone }: { product: Product | null; onDone: (message?: string) => void }) {
+function ProductForm({
+  product,
+  initialBarcode = "",
+  onDone,
+}: {
+  product: Product | null;
+  initialBarcode?: string;
+  onDone: (message?: string) => void;
+}) {
   const { state, shopId, suppliers, photoUrls, refresh, addSupplier, today } = useShop();
   const isNew = !product;
   const [name, setName] = useState(product?.name ?? "");
@@ -175,7 +187,8 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
   const [unit, setUnit] = useState(product?.unit ?? "টি");
   const [priceText, setPriceText] = useState(product ? toBn(product.price / 100) : "");
   const [lowText, setLowText] = useState(product ? toBn(product.lowLimit) : "");
-  const [barcode, setBarcode] = useState(product?.barcode ?? "");
+  const [barcode, setBarcode] = useState(product?.barcode ?? initialBarcode);
+  const [scanning, setScanning] = useState(false);
   const [supplierId, setSupplierId] = useState(product?.supplierId ?? "");
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -331,6 +344,11 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
       </button>
       <h1 className="text-2xl font-bold">{isNew ? "নতুন পণ্য" : `${product.code} · পণ্য বদলান`}</h1>
 
+      {isNew && barcode && (
+        <p className="rounded-xl bg-blue-50 p-3 text-blue-900">
+          📷 বারকোড <b>{toBn(barcode)}</b> এই পণ্যের সাথে সেভ হবে।
+        </p>
+      )}
       <label className="block">
         <span className="mb-1 block font-medium">পণ্যের নাম *</span>
         <input value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
@@ -418,10 +436,29 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
         </label>
       </div>
 
-      <label className="block">
+      <div className="block">
         <span className="mb-1 block font-medium">বারকোড (থাকলে)</span>
-        <input inputMode="numeric" value={barcode} onChange={(e) => setBarcode(e.target.value)} className={inputCls} />
-      </label>
+        <div className="flex gap-2">
+          <input inputMode="numeric" value={barcode} onChange={(e) => setBarcode(e.target.value)} className={inputCls} />
+          <button
+            type="button"
+            onClick={() => setScanning(true)}
+            className="h-14 shrink-0 rounded-xl bg-blue-50 px-4 text-2xl"
+            aria-label="বারকোড স্ক্যান করুন"
+          >
+            📷
+          </button>
+        </div>
+      </div>
+      {scanning && (
+        <BarcodeScanner
+          onClose={() => setScanning(false)}
+          onDetected={(code) => {
+            setBarcode(code);
+            setScanning(false);
+          }}
+        />
+      )}
 
       <div>
         <span className="mb-1 block font-medium">সাপ্লায়ার (থাকলে)</span>

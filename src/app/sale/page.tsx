@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { formatNum, formatTaka, parseTakaToPoisha, toBn } from "@/lib/bn";
 import { byPopularity } from "@/lib/stats";
 import { useShop } from "@/lib/store";
@@ -16,7 +17,10 @@ const inputCls =
   "w-full rounded-xl border-2 border-blue-200 bg-white px-3 py-3 text-xl focus:border-blue-600 focus:outline-none";
 
 export default function SalePage() {
-  const { state, sell, addCustomer, photoUrls, popularity } = useShop();
+  const { state, sell, addCustomer, photoUrls, popularity, mode: shopMode } = useShop();
+  const [scanning, setScanning] = useState(false);
+  const [scanNote, setScanNote] = useState("");
+  const [unknownCode, setUnknownCode] = useState("");
   const [step, setStep] = useState<"pick" | "pay" | "done">("pick");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Record<string, CartLine>>({});
@@ -76,6 +80,22 @@ export default function SalePage() {
       ...cart,
       [productId]: { qty: current + 1, priceText: cart[productId]?.priceText ?? toBn(p.price / 100) },
     });
+  }
+
+  function onScan(code: string) {
+    setScanning(false);
+    setUnknownCode("");
+    setScanNote("");
+    const p = state.products.find((x) => x.barcode && x.barcode === code);
+    if (!p) {
+      setError("");
+      setUnknownCode(code);
+      return;
+    }
+    const before = cart[p.id]?.qty ?? 0;
+    add(p.id);
+    // add() shows its own message when the stock is not enough
+    if (before + 1 <= p.stock) setScanNote(`✓ ${p.name} যোগ হয়েছে`);
   }
 
   function changeQty(productId: string, delta: number) {
@@ -324,12 +344,42 @@ export default function SalePage() {
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-bold">বিক্রি</h1>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        className={inputCls}
-        placeholder="🔍 নাম, কোড বা ব্র্যান্ড লিখুন"
-      />
+      <div className="flex gap-2">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className={inputCls}
+          placeholder="🔍 নাম, কোড বা ব্র্যান্ড লিখুন"
+        />
+        <button
+          onClick={() => setScanning(true)}
+          className="h-14 shrink-0 rounded-xl bg-blue-600 px-4 text-2xl text-white"
+          aria-label="বারকোড স্ক্যান করুন"
+        >
+          📷
+        </button>
+      </div>
+      {scanning && <BarcodeScanner onClose={() => setScanning(false)} onDetected={onScan} />}
+      {scanNote && (
+        <p role="status" className="rounded-xl bg-green-100 p-3 font-medium text-green-800">
+          {scanNote}
+        </p>
+      )}
+      {unknownCode && (
+        <div role="alert" className="space-y-2 rounded-xl bg-orange-50 p-3 text-orange-900">
+          <p className="font-bold">বারকোড {toBn(unknownCode)} এর কোনো পণ্য নেই।</p>
+          {shopMode === "live" ? (
+            <Link
+              href={`/products/?barcode=${encodeURIComponent(unknownCode)}`}
+              className="flex h-12 items-center justify-center rounded-xl bg-orange-500 font-bold text-white"
+            >
+              + এই বারকোড দিয়ে নতুন পণ্য যোগ করুন
+            </Link>
+          ) : (
+            <p className="text-sm">নমুনা মোডে নতুন পণ্য যোগ করা যায় না।</p>
+          )}
+        </div>
+      )}
       {error && (
         <p role="alert" className="rounded-xl bg-red-100 p-3 font-medium text-red-800">
           {error}

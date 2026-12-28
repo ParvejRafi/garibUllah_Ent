@@ -1,0 +1,51 @@
+name: Nightly backup
+
+# Every night (02:20 Dhaka time) this copies the shop's data out of Supabase,
+# compresses and ENCRYPTS it, and keeps it on GitHub for 30 days.
+# The database connection also keeps the free Supabase project awake (it pauses after 7 quiet days).
+# Needs two secrets in GitHub (Settings -> Secrets and variables -> Actions):
+#   SUPABASE_DB_URL     the "Session pooler" connection string of the Supabase project
+#   BACKUP_PASSPHRASE   a long password you choose (letters and numbers only); keep a copy somewhere safe
+
+on:
+  schedule:
+    - cron: "20 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Dump the database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL}" ] || [ -z "${BACKUP_PASSPHRASE}" ]; then
+            echo "::error::GitHub secrets SUPABASE_DB_URL and BACKUP_PASSPHRASE are not set."
+            exit 1
+          fi
+          docker run --rm -e SUPABASE_DB_URL postgres:17 sh -c \
+            'pg_dump "$SUPABASE_DB_URL" --data-only --schema=public --exclude-table-data=public.shop_members --column-inserts --rows-per-insert=500 --no-owner' \
+            > backup.sql
+          # A complete dump always ends with this line.
+          grep -q "PostgreSQL database dump complete" backup.sql
+          gzip -9 backup.sql
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE -in backup.sql.gz -out backup.sql.gz.enc
+          rm backup.sql.gz
+          # Prove the file can be opened again with the same password.
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -in backup.sql.gz.enc | gzip -t
+          ls -l backup.sql.gz.enc
+
+      - name: Keep the backup file
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_id }}
+          path: backup.sql.gz.enc
+          retention-days: 30
+          if-no-files-found: error

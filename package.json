@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "restore": "tsx scripts/restore.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
@@ -21,14 +22,18 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-tools": "^0.5.4",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
     "@types/papaparse": "^5.5.3",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "pg": "^8.23.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }

@@ -141,6 +141,41 @@ export function setArchived(id: string, archived: boolean): Promise<void> {
   });
 }
 
+const BACKUP_TABLES = [
+  "shops",
+  "suppliers",
+  "products",
+  "stock_movements",
+  "purchases",
+  "customers",
+  "sales",
+  "sale_lines",
+  "sale_returns",
+  "sale_return_lines",
+  "payments",
+  "payment_allocations",
+] as const;
+
+/** Reads every table of the shop (in pages) and returns one JSON file as text. */
+export function buildBackupJson(): Promise<{ json: string; rows: number }> {
+  return safe(async () => {
+    const data: Record<string, unknown[]> = {};
+    let rows = 0;
+    for (const t of BACKUP_TABLES) {
+      const all: unknown[] = [];
+      for (let from = 0; ; from += 1000) {
+        const page = check(await client().from(t).select("*").order("id").range(from, from + 999)) as unknown[];
+        all.push(...page);
+        if (page.length < 1000) break;
+      }
+      data[t] = all;
+      rows += all.length;
+    }
+    const file = { app: "garib-ullah-enterprise", version: 1, createdAt: new Date().toISOString(), tables: data };
+    return { json: JSON.stringify(file), rows };
+  });
+}
+
 /** Delete a product that was never sold. Returns the photo path to remove, if any. */
 export function deleteProduct(id: string): Promise<string | null> {
   return safe(async () => {
