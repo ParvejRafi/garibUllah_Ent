@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SHOP_NAME } from "@/lib/brand";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ComingSoon } from "@/components/ComingSoon";
@@ -27,7 +28,8 @@ type Entry =
 
 function Customer() {
   const id = useSearchParams().get("id") ?? "";
-  const { state, today, shopName } = useShop();
+  const { state, today } = useShop();
+  const shopName = SHOP_NAME;
   const customer = state.customers.find((c) => c.id === id);
   const [due, setDue] = useState<DueRow | null>(null);
   const [sales, setSales] = useState<SaleRecord[] | null>(null);

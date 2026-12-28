@@ -10,14 +10,14 @@ const bengali = Noto_Sans_Bengali({
 });
 
 export const metadata: Metadata = {
-  title: "দোকানের খাতা",
+  title: "গরিব উল্লাহ এন্টারপ্রাইজ",
   description: "ইলেকট্রনিক্স দোকানের স্টক, বিক্রি ও বাকির হিসাব",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#1d4ed8",
+  themeColor: "#1e3a8a",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

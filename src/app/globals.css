@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f5f9ff;
+  --background: #f1f5fb;
   --foreground: #14213d;
+  --brand: #1e3a8a;
+  --brand-2: #2563eb;
 }
 
 @theme inline {
@@ -21,8 +23,55 @@ body {
 
 button {
   cursor: pointer;
+  transition: transform 0.08s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 button:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
+}
+
+/* Softer, more professional look for every white card and input in the app */
+.shadow-sm {
+  box-shadow: 0 1px 2px rgba(20, 33, 61, 0.06), 0 1px 8px rgba(20, 33, 61, 0.05);
+}
+
+input,
+select,
+textarea {
+  border-radius: 0.75rem;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--brand-2);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.45);
+  outline-offset: 2px;
+}
+
+.page-in {
+  animation: page-in 0.18s ease-out;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in {
+    animation: none;
+  }
 }

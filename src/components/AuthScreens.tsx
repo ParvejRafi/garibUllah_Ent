@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { SHOP_NAME, SHOP_TAGLINE } from "@/lib/brand";
 import { useShop } from "@/lib/store";
+import { ShopIcon } from "./Icons";
 
 const inputCls =
   "w-full rounded-xl border-2 border-blue-200 bg-white px-3 py-3 text-xl focus:border-blue-600 focus:outline-none";
@@ -25,12 +27,15 @@ export function LoginScreen() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 py-10">
-      <div className="text-center">
-        <div className="text-6xl">🏪</div>
-        <h1 className="mt-2 text-3xl font-bold">দোকানের খাতা</h1>
-        <p className="text-gray-600">লগইন করুন</p>
+    <form onSubmit={submit} className="space-y-4 py-8">
+      <div className="rounded-3xl bg-gradient-to-br from-blue-900 to-blue-600 px-4 py-8 text-center text-white shadow-lg">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15">
+          <ShopIcon className="h-9 w-9" />
+        </span>
+        <h1 className="mt-3 text-3xl font-bold">{SHOP_NAME}</h1>
+        <p className="mt-1 text-blue-100">{SHOP_TAGLINE}</p>
       </div>
+      <p className="text-center text-lg font-bold text-slate-700">লগইন করুন</p>
       <input
         type="email"
         autoComplete="username"

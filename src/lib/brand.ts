@@ -1,0 +1,3 @@
+// Shop name shown in the app header, login screen and WhatsApp reminders.
+export const SHOP_NAME = "গরিব উল্লাহ এন্টারপ্রাইজ";
+export const SHOP_TAGLINE = "ইলেকট্রনিক্স · স্টক · বিক্রি · বাকি";

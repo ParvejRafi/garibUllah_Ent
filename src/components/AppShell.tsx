@@ -6,12 +6,15 @@ import { useSyncExternalStore } from "react";
 import { ShopProvider, useShop } from "@/lib/store";
 import { LoginScreen, SetupScreen } from "./AuthScreens";
 
+import { SHOP_NAME, SHOP_TAGLINE } from "@/lib/brand";
+import { BookIcon, BoxIcon, CartIcon, ChartIcon, GearIcon, HomeIcon, ShopIcon } from "./Icons";
+
 const tabs = [
-  { href: "/", label: "হোম", icon: "🏠" },
-  { href: "/sale", label: "বিক্রি", icon: "🛒" },
-  { href: "/baki", label: "বাকি", icon: "📒" },
-  { href: "/products", label: "পণ্য", icon: "📦" },
-  { href: "/reports", label: "রিপোর্ট", icon: "📊" },
+  { href: "/", label: "হোম", icon: HomeIcon },
+  { href: "/sale", label: "বিক্রি", icon: CartIcon },
+  { href: "/baki", label: "বাকি", icon: BookIcon },
+  { href: "/products", label: "পণ্য", icon: BoxIcon },
+  { href: "/reports", label: "রিপোর্ট", icon: ChartIcon },
 ];
 
 function subscribeOnline(cb: () => void) {
@@ -35,8 +38,35 @@ function Inner({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
-      {!online && (
+    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col bg-[var(--background)] sm:shadow-xl">
+      {phase === "ready" && (
+        <header className="sticky top-0 z-30 bg-gradient-to-r from-blue-900 to-blue-700 text-white shadow-md">
+          <div className="flex items-center gap-3 px-4 py-3">
+            <Link href="/" className="flex min-w-0 flex-1 items-center gap-3" aria-label="হোম">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                <ShopIcon className="h-6 w-6" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-lg font-bold leading-tight">{SHOP_NAME}</span>
+                <span className="block truncate text-xs text-blue-100">{SHOP_TAGLINE}</span>
+              </span>
+            </Link>
+            <Link
+              href="/settings"
+              aria-label="সেটিংস"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
+            >
+              <GearIcon className="h-5 w-5" />
+            </Link>
+          </div>
+          {!online && (
+            <div role="alert" className="bg-red-600 px-4 py-2 text-center text-sm font-bold">
+              ইন্টারনেট নেই। এখন কিছু সেভ হবে না। ইন্টারনেট এলে আবার চেষ্টা করুন।
+            </div>
+          )}
+        </header>
+      )}
+      {phase !== "ready" && !online && (
         <div role="alert" className="bg-red-600 px-4 py-3 text-center font-bold text-white">
           ইন্টারনেট নেই। এখন কিছু সেভ হবে না। ইন্টারনেট এলে আবার চেষ্টা করুন।
         </div>
@@ -45,26 +75,35 @@ function Inner({ children }: { children: React.ReactNode }) {
         {phase === "loading" && <p className="py-20 text-center text-gray-500">লোড হচ্ছে...</p>}
         {phase === "login" && <LoginScreen />}
         {phase === "setup" && <SetupScreen />}
-        {phase === "ready" && children}
+        {phase === "ready" && (
+          <div key={path} className="page-in">
+            {children}
+          </div>
+        )}
       </main>
       {phase === "ready" && (
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-blue-100 bg-white">
-        <ul className="mx-auto flex max-w-2xl">
-          {tabs.map((t) => (
-            <li key={t.href} className="flex-1">
-              <Link
-                href={t.href}
-                className={`flex flex-col items-center gap-0.5 py-2 text-sm font-medium ${
-                  isActive(t.href) ? "text-blue-700" : "text-gray-500"
-                }`}
-              >
-                <span className="text-2xl leading-none">{t.icon}</span>
-                {t.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+          <ul className="mx-auto flex max-w-2xl px-1">
+            {tabs.map((t) => {
+              const on = isActive(t.href);
+              const Icon = t.icon;
+              return (
+                <li key={t.href} className="flex-1">
+                  <Link
+                    href={t.href}
+                    aria-current={on ? "page" : undefined}
+                    className={`flex flex-col items-center gap-0.5 py-2 text-xs font-bold ${on ? "text-blue-800" : "text-slate-500"}`}
+                  >
+                    <span className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${on ? "bg-blue-100" : ""}`}>
+                      <Icon className="h-6 w-6" />
+                    </span>
+                    {t.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
       )}
     </div>
   );
