@@ -25,6 +25,9 @@ export function bengaliError(err: unknown): string {
     return "এই বারকোড দিয়ে আরেকটি পণ্য আছে।";
   }
   if (/row-level security|permission denied/i.test(msg)) return "এই কাজের অনুমতি নেই।";
+  if (/could not find the (function|table)|schema cache|PGRST20[25]/i.test(msg)) {
+    return "ডাটাবেসে নতুন আপডেট (SQL ফাইল) এখনো চালানো হয়নি। আগে Supabase-এর SQL Editor-এ সর্বশেষ ফাইলটি Run করুন।";
+  }
   // Messages written in our database functions are already in Bengali
   // (numbers inside them come as English digits, so convert those).
   if (/[\u0980-\u09FF]/.test(msg)) return toBn(msg);
