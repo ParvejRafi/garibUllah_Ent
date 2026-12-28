@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { SHOP_NAME } from "@/lib/brand";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ComingSoon } from "@/components/ComingSoon";
 import { callUrl, reminderText, whatsappUrl } from "@/lib/baki";
@@ -28,8 +28,26 @@ type Entry =
 
 function Customer() {
   const id = useSearchParams().get("id") ?? "";
-  const { state, today } = useShop();
+  const { state, today, refresh } = useShop();
+  const router = useRouter();
   const shopName = SHOP_NAME;
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function removeCustomer() {
+    if (deleting) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await db.deleteCustomer(id);
+      await refresh();
+      router.push("/baki/");
+    } catch (e) {
+      setError(bengaliError(e));
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
+  }
   const customer = state.customers.find((c) => c.id === id);
   const [due, setDue] = useState<DueRow | null>(null);
   const [sales, setSales] = useState<SaleRecord[] | null>(null);
@@ -202,6 +220,35 @@ function Customer() {
           ),
         )}
       </ul>
+
+      <div className="pt-4">
+        {!confirmDelete ? (
+          <button
+            onClick={() => setConfirmDelete(true)}
+            className="h-12 w-full rounded-xl bg-red-50 font-bold text-red-700"
+          >
+            🗑 এই গ্রাহক মুছুন (ভুল করে লিখলে)
+          </button>
+        ) : (
+          <div className="space-y-2 rounded-2xl bg-red-50 p-3">
+            <p className="font-bold text-red-900">
+              &ldquo;{customer?.name}&rdquo; গ্রাহকটি মুছে যাবে। যার বিক্রি বা টাকা জমার হিসাব আছে তাকে মোছা যাবে না। নিশ্চিত?
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => setConfirmDelete(false)} className="h-12 rounded-xl bg-white font-bold">
+                না
+              </button>
+              <button
+                onClick={removeCustomer}
+                disabled={deleting}
+                className="h-12 rounded-xl bg-red-600 font-bold text-white disabled:opacity-60"
+              >
+                {deleting ? "অপেক্ষা..." : "হ্যাঁ, মুছুন"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

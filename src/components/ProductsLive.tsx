@@ -183,6 +183,11 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
   const [supName, setSupName] = useState("");
   const [supPhone, setSupPhone] = useState("");
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Extra fields stay hidden when adding; they open by themselves if the product already has them.
+  const [showMore, setShowMore] = useState(
+    Boolean(product && (product.category || product.brand || product.barcode || product.supplierId || product.lowLimit)),
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -256,6 +261,24 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
     }
   }
 
+  async function removeProduct() {
+    if (!product || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const photoPath = await db.deleteProduct(product.id);
+      if (photoPath) await db.removePhoto(photoPath).catch(() => {});
+      await refresh();
+      onDone("পণ্য মুছে ফেলা হয়েছে ✓");
+    } catch (e) {
+      setError(bengaliError(e));
+      setConfirmDelete(false);
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
   async function toggleArchive() {
     if (!product || busyRef.current) return;
     busyRef.current = true;
@@ -308,6 +331,17 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
         </div>
       </div>
 
+      <button
+        type="button"
+        onClick={() => setShowMore(!showMore)}
+        aria-expanded={showMore}
+        className="flex h-12 w-full items-center justify-between rounded-xl bg-white px-4 font-bold text-blue-700 shadow-sm"
+      >
+        <span>আরও তথ্য (না দিলেও চলবে)</span>
+        <span>{showMore ? "▲" : "▼"}</span>
+      </button>
+
+      <div className={showMore ? "space-y-3" : "hidden"}>
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="mb-1 block font-medium">ক্যাটাগরি</span>
@@ -366,6 +400,7 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
           </div>
         )}
       </div>
+      </div>
 
       {error && (
         <p role="alert" className="rounded-xl bg-red-100 p-3 font-medium text-red-800">
@@ -407,6 +442,36 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (me
               </div>
             </div>
           )}
+
+          <div className="pt-3">
+            {!confirmDelete ? (
+              <button
+                onClick={() => setConfirmDelete(true)}
+                className="h-12 w-full rounded-xl bg-red-50 font-bold text-red-700"
+              >
+                🗑 পণ্য মুছুন (ভুল করে লিখলে)
+              </button>
+            ) : (
+              <div className="space-y-2 rounded-2xl bg-red-50 p-3">
+                <p className="font-bold text-red-900">
+                  &ldquo;{product.name}&rdquo; পুরোপুরি মুছে যাবে, সাথে এর স্টকের হিসাবও। যে পণ্য আগে বিক্রি হয়েছে তাকে মোছা যাবে না,
+                  তখন আর্কাইভ করুন। নিশ্চিত?
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => setConfirmDelete(false)} className="h-12 rounded-xl bg-white font-bold">
+                    না
+                  </button>
+                  <button
+                    onClick={removeProduct}
+                    disabled={busy}
+                    className="h-12 rounded-xl bg-red-600 font-bold text-white disabled:opacity-60"
+                  >
+                    হ্যাঁ, মুছুন
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

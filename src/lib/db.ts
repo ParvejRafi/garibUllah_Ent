@@ -141,6 +141,21 @@ export function setArchived(id: string, archived: boolean): Promise<void> {
   });
 }
 
+/** Delete a product that was never sold. Returns the photo path to remove, if any. */
+export function deleteProduct(id: string): Promise<string | null> {
+  return safe(async () => {
+    const path = check(await client().rpc("delete_product", { p_id: id }));
+    return (path as string | null) ?? null;
+  });
+}
+
+/** Delete a customer with no sales and no payments. */
+export function deleteCustomer(id: string): Promise<void> {
+  return safe(async () => {
+    check(await client().rpc("delete_customer", { p_id: id }));
+  });
+}
+
 // ---- suppliers ----
 
 export function listSuppliers(): Promise<Supplier[]> {
