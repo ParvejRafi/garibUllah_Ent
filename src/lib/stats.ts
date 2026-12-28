@@ -53,6 +53,17 @@ export function customerDues(state: ShopState, today: string): CustomerDue[] {
   return result;
 }
 
+/** Sort order for the sale grid: best sellers first, then most recently sold. */
+export function byPopularity(pop: Record<string, { qty: number; last: string }>) {
+  return (a: Product, b: Product) => {
+    const pa = pop[a.id];
+    const pb = pop[b.id];
+    const d = (pb?.qty ?? 0) - (pa?.qty ?? 0);
+    if (d !== 0) return d;
+    return (pb?.last ?? "") < (pa?.last ?? "") ? -1 : (pb?.last ?? "") > (pa?.last ?? "") ? 1 : 0;
+  };
+}
+
 /** Number of units sold per product (used to show best sellers first). */
 export function soldCounts(sales: Sale[]): Map<string, number> {
   const m = new Map<string, number>();

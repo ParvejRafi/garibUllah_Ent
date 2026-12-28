@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { formatNum, formatTaka, parseNumber, parseTakaToPoisha, toBn } from "@/lib/bn";
 import * as db from "@/lib/db";
@@ -69,6 +70,9 @@ export function ProductsLive() {
           + নতুন পণ্য
         </button>
       </div>
+      <Link href="/import/" className="block text-right font-bold text-blue-700">
+        Excel/CSV থেকে অনেক পণ্য একসাথে যোগ করুন →
+      </Link>
       {notice && (
         <p role="status" className="rounded-xl bg-green-100 p-3 font-medium text-green-800">
           {notice}

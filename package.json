@@ -13,13 +13,17 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
     "next": "16.5.3",
+    "papaparse": "^5.7.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "read-excel-file": "^9.3.33",
+    "write-excel-file": "^4.1.24"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
+    "@types/papaparse": "^5.5.3",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",

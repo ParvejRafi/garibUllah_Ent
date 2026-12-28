@@ -40,6 +40,7 @@ export interface Store {
   suppliers: Supplier[];
   photoUrls: Record<string, string>; // photo path -> temporary private link
   summary: Summary; // today's numbers
+  popularity: Record<string, { qty: number; last: string }>; // units sold in the last 90 days
   shopId: string | null;
   shopName: string;
   today: string;
@@ -127,6 +128,16 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
     return { sales: d.sales, profit: d.profit, cashReceived: d.cashReceived, totalDue: totalDue(state.sales) };
   }, [state, today]);
 
+  const popularity = useMemo(() => {
+    const m: Record<string, { qty: number; last: string }> = {};
+    for (const s of state.sales)
+      for (const l of s.lines) {
+        const cur = m[l.productId] ?? { qty: 0, last: "" };
+        m[l.productId] = { qty: cur.qty + l.qty, last: s.dateKey > cur.last ? s.dateKey : cur.last };
+      }
+    return m;
+  }, [state.sales]);
+
   const value = useMemo<Store>(
     () => ({
       mode: "demo",
@@ -137,6 +148,7 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
       suppliers: [],
       photoUrls: {},
       summary,
+      popularity,
       shopId: null,
       shopName: "নমুনা দোকান",
       today,
@@ -152,7 +164,7 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
       signOut: noop,
       setupShop: async () => null,
     }),
-    [ready, state, summary, today, sell, addCustomer, resetSample, clearSample],
+    [ready, state, summary, popularity, today, sell, addCustomer, resetSample, clearSample],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -170,6 +182,7 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
   const [shopName, setShopName] = useState("");
+  const [popularity, setPopularity] = useState<Record<string, { qty: number; last: string }>>({});
   const today = dhakaDateKey();
   const userId = session?.user.id ?? null;
 
@@ -183,14 +196,16 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    const [p, s, c, sum, name] = await Promise.all([
+    const [p, s, c, sum, name, pop] = await Promise.all([
       db.listProducts(),
       db.listSuppliers(),
       db.listCustomers(),
       db.getSummary(dhakaDateKey()),
       db.getShopName(),
+      db.getPopularity(dhakaDateKey()),
     ]);
     setShopName(name);
+    setPopularity(pop);
     setProducts(p);
     setSuppliers(s);
     setCustomers(c);
@@ -305,6 +320,7 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
       suppliers,
       photoUrls,
       summary,
+      popularity,
       shopId,
       shopName,
       today,
@@ -318,7 +334,7 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
       signOut,
       setupShop,
     }),
-    [phase, products, customers, suppliers, photoUrls, summary, shopId, shopName, today, sell, addCustomer, refresh, addSupplier, signIn, signOut, setupShop],
+    [phase, products, customers, suppliers, photoUrls, summary, popularity, shopId, shopName, today, sell, addCustomer, refresh, addSupplier, signIn, signOut, setupShop],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

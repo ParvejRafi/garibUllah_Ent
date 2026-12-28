@@ -356,7 +356,7 @@ interface SaleRow {
   }[];
 }
 
-export function listSales(limit = 40, customerId?: string): Promise<SaleRecord[]> {
+export function listSales(limit = 40, customerId?: string, offset = 0): Promise<SaleRecord[]> {
   return safe(async () => {
     let q = client()
       .from("sales")
@@ -366,7 +366,11 @@ export function listSales(limit = 40, customerId?: string): Promise<SaleRecord[]
       );
     if (customerId) q = q.eq("customer_id", customerId);
     const rows = check(
-      await q.order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).limit(limit),
+      await q
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(offset, offset + limit - 1),
     ) as unknown as SaleRow[];
     return rows.map((r) => ({
       id: r.id,
@@ -395,6 +399,164 @@ export function listSales(limit = 40, customerId?: string): Promise<SaleRecord[]
           returnedQty: Number(l.returned_qty),
         })),
     }));
+  });
+}
+
+/** Every sale, newest first, fetched in pages (for the Excel/CSV export). */
+export async function listAllSales(): Promise<SaleRecord[]> {
+  const all: SaleRecord[] = [];
+  const page = 500;
+  for (let offset = 0; offset < 100_000; offset += page) {
+    const part = await listSales(page, undefined, offset);
+    all.push(...part);
+    if (part.length < page) break;
+  }
+  return all;
+}
+
+// ---- reports ----
+
+export interface ProductReportRow {
+  productId: string;
+  code: string;
+  name: string;
+  unit: string;
+  qtyBought: number;
+  qtySold: number;
+  salesAmount: number; // poisha
+  costOfSold: number;
+  profit: number;
+  stock: number;
+}
+
+export interface SlowRow {
+  productId: string;
+  code: string;
+  name: string;
+  unit: string;
+  stock: number;
+  stuckValue: number; // poisha: stock x average buying cost
+  lastSoldOn: string | null;
+  daysIdle: number;
+}
+
+export interface RunningOutRow {
+  productId: string;
+  code: string;
+  name: string;
+  unit: string;
+  stock: number;
+  perDay: number;
+  daysLeft: number;
+}
+
+export function productReport(from: string, to: string): Promise<ProductReportRow[]> {
+  return safe(async () => {
+    const rows = check(await client().rpc("product_report", { p_from: from, p_to: to })) as {
+      product_id: string;
+      code: string;
+      name: string;
+      unit: string;
+      qty_bought: string | number;
+      qty_sold: string | number;
+      sales_amount: string | number;
+      cost_of_sold: string | number;
+      profit: string | number;
+      stock: string | number;
+    }[];
+    return rows.map((r) => ({
+      productId: r.product_id,
+      code: r.code,
+      name: r.name,
+      unit: r.unit,
+      qtyBought: Number(r.qty_bought),
+      qtySold: Number(r.qty_sold),
+      salesAmount: toPoisha(r.sales_amount),
+      costOfSold: toPoisha(r.cost_of_sold),
+      profit: toPoisha(r.profit),
+      stock: Number(r.stock),
+    }));
+  });
+}
+
+export function slowProducts(todayKey: string, days: number): Promise<SlowRow[]> {
+  return safe(async () => {
+    const rows = check(await client().rpc("slow_products", { p_today: todayKey, p_days: days })) as {
+      product_id: string;
+      code: string;
+      name: string;
+      unit: string;
+      stock: string | number;
+      stuck_value: string | number;
+      last_sold_on: string | null;
+      days_idle: number;
+    }[];
+    return rows.map((r) => ({
+      productId: r.product_id,
+      code: r.code,
+      name: r.name,
+      unit: r.unit,
+      stock: Number(r.stock),
+      stuckValue: toPoisha(r.stuck_value),
+      lastSoldOn: r.last_sold_on,
+      daysIdle: r.days_idle,
+    }));
+  });
+}
+
+export function runningOut(todayKey: string, withinDays: number): Promise<RunningOutRow[]> {
+  return safe(async () => {
+    const rows = check(await client().rpc("running_out", { p_today: todayKey, p_within: withinDays })) as {
+      product_id: string;
+      code: string;
+      name: string;
+      unit: string;
+      stock: string | number;
+      per_day: string | number;
+      days_left: string | number;
+    }[];
+    return rows.map((r) => ({
+      productId: r.product_id,
+      code: r.code,
+      name: r.name,
+      unit: r.unit,
+      stock: Number(r.stock),
+      perDay: Number(r.per_day),
+      daysLeft: Number(r.days_left),
+    }));
+  });
+}
+
+/** Units sold in the last 90 days and the last sale date, per product. */
+export function getPopularity(todayKey: string): Promise<Record<string, { qty: number; last: string }>> {
+  return safe(async () => {
+    const rows = check(await client().rpc("product_popularity", { p_today: todayKey })) as {
+      product_id: string;
+      qty: string | number;
+      last_sold_on: string;
+    }[];
+    const out: Record<string, { qty: number; last: string }> = {};
+    for (const r of rows) out[r.product_id] = { qty: Number(r.qty), last: r.last_sold_on };
+    return out;
+  });
+}
+
+export interface ImportRowPayload {
+  name: string;
+  price: string; // taka
+  category: string;
+  brand: string;
+  unit: string;
+  low_stock_limit: string;
+  barcode: string;
+  supplier: string;
+  opening_qty: string;
+  opening_cost: string; // taka
+}
+
+export function importProducts(requestId: string, rows: ImportRowPayload[]): Promise<number> {
+  return safe(async () => {
+    return Number(check(await client().rpc("import_products", { p_request_id: requestId, p_rows: rows })));
   });
 }
 

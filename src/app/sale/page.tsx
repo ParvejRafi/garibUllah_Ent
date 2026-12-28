@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { formatNum, formatTaka, parseTakaToPoisha, toBn } from "@/lib/bn";
-import { soldCounts } from "@/lib/stats";
+import { byPopularity } from "@/lib/stats";
 import { useShop } from "@/lib/store";
 
 type PayMode = "cash" | "baki" | "part";
@@ -16,7 +16,7 @@ const inputCls =
   "w-full rounded-xl border-2 border-blue-200 bg-white px-3 py-3 text-xl focus:border-blue-600 focus:outline-none";
 
 export default function SalePage() {
-  const { state, sell, addCustomer, photoUrls } = useShop();
+  const { state, sell, addCustomer, photoUrls, popularity } = useShop();
   const [step, setStep] = useState<"pick" | "pay" | "done">("pick");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Record<string, CartLine>>({});
@@ -34,17 +34,16 @@ export default function SalePage() {
   const saving = useRef(false);
   const [isSaving, setSaving] = useState(false);
 
-  const counts = useMemo(() => soldCounts(state.sales), [state.sales]);
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return state.products
       .filter(
         (p) =>
           !q ||
-          [p.name, p.code, p.brand, p.category].some((f) => f.toLowerCase().includes(q)),
+          [p.name, p.code, p.brand, p.category, p.barcode ?? ""].some((f) => f.toLowerCase().includes(q)),
       )
-      .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
-  }, [state.products, query, counts]);
+      .sort(byPopularity(popularity));
+  }, [state.products, query, popularity]);
 
   const lines = Object.entries(cart).map(([productId, l]) => {
     const product = state.products.find((p) => p.id === productId)!;
