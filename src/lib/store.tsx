@@ -41,6 +41,7 @@ export interface Store {
   photoUrls: Record<string, string>; // photo path -> temporary private link
   summary: Summary; // today's numbers
   shopId: string | null;
+  shopName: string;
   today: string;
   sell: (input: SellInput) => Promise<SellResult>;
   addCustomer: (name: string, phone: string) => Promise<Customer>;
@@ -137,6 +138,7 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
       photoUrls: {},
       summary,
       shopId: null,
+      shopName: "নমুনা দোকান",
       today,
       sell,
       addCustomer,
@@ -167,6 +169,7 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
+  const [shopName, setShopName] = useState("");
   const today = dhakaDateKey();
   const userId = session?.user.id ?? null;
 
@@ -180,12 +183,14 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    const [p, s, c, sum] = await Promise.all([
+    const [p, s, c, sum, name] = await Promise.all([
       db.listProducts(),
       db.listSuppliers(),
       db.listCustomers(),
       db.getSummary(dhakaDateKey()),
+      db.getShopName(),
     ]);
+    setShopName(name);
     setProducts(p);
     setSuppliers(s);
     setCustomers(c);
@@ -301,6 +306,7 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
       photoUrls,
       summary,
       shopId,
+      shopName,
       today,
       sell,
       addCustomer,
@@ -312,7 +318,7 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
       signOut,
       setupShop,
     }),
-    [phase, products, customers, suppliers, photoUrls, summary, shopId, today, sell, addCustomer, refresh, addSupplier, signIn, signOut, setupShop],
+    [phase, products, customers, suppliers, photoUrls, summary, shopId, shopName, today, sell, addCustomer, refresh, addSupplier, signIn, signOut, setupShop],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

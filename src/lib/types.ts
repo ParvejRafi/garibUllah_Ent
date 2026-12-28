@@ -50,7 +50,28 @@ export interface SaleRecord {
   refunded: number;
   status: "active" | "cancelled";
   cancelReason: string | null;
+  kind: "sale" | "opening"; // opening = old baki from the paper book
+  note: string | null;
   lines: SaleRecordLine[];
+}
+
+/** One row of the live baki khata (a customer who owes, or has paid before). */
+export interface DueRow {
+  customerId: string;
+  name: string;
+  phone: string;
+  totalDue: number; // poisha
+  oldestUnpaidOn: string | null;
+  daysUnpaid: number | null;
+  avgDaysToPay: number | null;
+  paymentsCount: number;
+}
+
+export interface PaymentRecord {
+  id: string;
+  amount: number; // poisha
+  occurredOn: string;
+  note: string | null;
 }
 
 export interface Summary {

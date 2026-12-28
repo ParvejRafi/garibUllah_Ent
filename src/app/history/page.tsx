@@ -70,7 +70,9 @@ function History() {
                   {toBn(s.occurredOn)} · {s.customerName ?? "নগদ গ্রাহক"}
                 </span>
                 <span className="text-sm text-gray-500">
-                  {s.lines.map((l) => `${l.name} ×${formatNum(l.qty)}`).join(", ")}
+                  {s.kind === "opening"
+                    ? "পুরোনো খাতার বাকি"
+                    : s.lines.map((l) => `${l.name} ×${formatNum(l.qty)}`).join(", ")}
                 </span>
               </span>
               <span className="text-right">
@@ -178,9 +180,13 @@ function SaleDetail({ sale, onChanged }: { sale: SaleRecord; onChanged: (message
 
       {canChange && mode === "none" && (
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={() => setMode("return")} className="h-12 rounded-xl bg-orange-100 font-bold text-orange-800">
-            ফেরত নিন
-          </button>
+          {sale.kind === "sale" ? (
+            <button onClick={() => setMode("return")} className="h-12 rounded-xl bg-orange-100 font-bold text-orange-800">
+              ফেরত নিন
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             onClick={() => setMode("cancel")}
             disabled={!canCancel}
@@ -191,6 +197,9 @@ function SaleDetail({ sale, onChanged }: { sale: SaleRecord; onChanged: (message
           {!canCancel && (
             <p className="col-span-2 text-sm text-gray-500">এই বিক্রিতে ফেরত নেওয়া হয়েছে, তাই পুরো বাতিল করা যাবে না।</p>
           )}
+          <p className="col-span-2 text-sm text-gray-500">
+            যে বিক্রির বাকি কিছুটা আদায় হয়ে গেছে, সেটা বাতিল করা যাবে না।
+          </p>
         </div>
       )}
 

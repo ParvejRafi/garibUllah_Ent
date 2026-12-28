@@ -2,7 +2,16 @@
 // Error with a Bengali message when something goes wrong.
 
 import { bengaliError, PHOTO_BUCKET, supabase } from "./supabase";
-import type { Customer, Product, SaleRecord, StockMovement, Summary, Supplier } from "./types";
+import type {
+  Customer,
+  DueRow,
+  PaymentRecord,
+  Product,
+  SaleRecord,
+  StockMovement,
+  Summary,
+  Supplier,
+} from "./types";
 
 function client() {
   if (!supabase) throw new Error("ডাটাবেস চালু নেই।");
@@ -332,6 +341,8 @@ interface SaleRow {
   refunded: string | number;
   status: "active" | "cancelled";
   cancel_reason: string | null;
+  kind: "sale" | "opening";
+  note: string | null;
   customers: { name: string; phone: string | null } | null;
   sale_lines: {
     id: string;
@@ -345,17 +356,17 @@ interface SaleRow {
   }[];
 }
 
-export function listSales(limit = 40): Promise<SaleRecord[]> {
+export function listSales(limit = 40, customerId?: string): Promise<SaleRecord[]> {
   return safe(async () => {
+    let q = client()
+      .from("sales")
+      .select(
+        "id,occurred_on,total,discount,paid,due,returned_total,refunded,status,cancel_reason,kind,note," +
+          "customers(name,phone),sale_lines(id,line_no,product_id,product_name,qty,unit_price,discount,returned_qty)",
+      );
+    if (customerId) q = q.eq("customer_id", customerId);
     const rows = check(
-      await client()
-        .from("sales")
-        .select(
-          "id,occurred_on,total,discount,paid,due,returned_total,refunded,status,cancel_reason," +
-            "customers(name,phone),sale_lines(id,line_no,product_id,product_name,qty,unit_price,discount,returned_qty)",
-        )
-        .order("created_at", { ascending: false })
-        .limit(limit),
+      await q.order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).limit(limit),
     ) as unknown as SaleRow[];
     return rows.map((r) => ({
       id: r.id,
@@ -370,6 +381,8 @@ export function listSales(limit = 40): Promise<SaleRecord[]> {
       refunded: toPoisha(r.refunded),
       status: r.status,
       cancelReason: r.cancel_reason,
+      kind: r.kind,
+      note: r.note,
       lines: [...r.sale_lines]
         .sort((a, b) => a.line_no - b.line_no)
         .map((l) => ({
@@ -382,6 +395,93 @@ export function listSales(limit = 40): Promise<SaleRecord[]> {
           returnedQty: Number(l.returned_qty),
         })),
     }));
+  });
+}
+
+// ---- baki khata ----
+
+export function getShopName(): Promise<string> {
+  return safe(async () => {
+    const rows = check(await client().from("shops").select("name").limit(1)) as { name: string }[];
+    return rows[0]?.name ?? "";
+  });
+}
+
+export function listCustomerDues(todayKey: string): Promise<DueRow[]> {
+  return safe(async () => {
+    const rows = check(await client().rpc("customer_dues", { p_today: todayKey })) as {
+      customer_id: string;
+      name: string;
+      phone: string | null;
+      total_due: string | number;
+      oldest_unpaid_on: string | null;
+      days_unpaid: number | null;
+      avg_days_to_pay: string | number | null;
+      payments_count: number;
+    }[];
+    return rows.map((r) => ({
+      customerId: r.customer_id,
+      name: r.name,
+      phone: r.phone ?? "",
+      totalDue: toPoisha(r.total_due),
+      oldestUnpaidOn: r.oldest_unpaid_on,
+      daysUnpaid: r.days_unpaid,
+      avgDaysToPay: r.avg_days_to_pay === null ? null : Number(r.avg_days_to_pay),
+      paymentsCount: r.payments_count,
+    }));
+  });
+}
+
+export function listPayments(customerId: string): Promise<PaymentRecord[]> {
+  return safe(async () => {
+    const rows = check(
+      await client()
+        .from("payments")
+        .select("id,amount,occurred_on,note")
+        .eq("customer_id", customerId)
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false }),
+    ) as { id: string; amount: string | number; occurred_on: string; note: string | null }[];
+    return rows.map((r) => ({ id: r.id, amount: toPoisha(r.amount), occurredOn: r.occurred_on, note: r.note }));
+  });
+}
+
+export function recordPayment(a: {
+  requestId: string;
+  customerId: string;
+  amount: number; // poisha
+  note: string;
+}): Promise<void> {
+  return safe(async () => {
+    check(
+      await client().rpc("record_payment", {
+        p_request_id: a.requestId,
+        p_customer_id: a.customerId,
+        p_amount: toTaka(a.amount),
+        p_date: null, // today in Asia/Dhaka
+        p_note: a.note,
+      }),
+    );
+  });
+}
+
+export function recordOpeningDue(a: {
+  requestId: string;
+  customerId: string;
+  amount: number; // poisha
+  date: string;
+  note: string;
+}): Promise<void> {
+  return safe(async () => {
+    check(
+      await client().rpc("record_opening_due", {
+        p_request_id: a.requestId,
+        p_customer_id: a.customerId,
+        p_amount: toTaka(a.amount),
+        p_date: a.date,
+        p_note: a.note,
+      }),
+    );
   });
 }
 
