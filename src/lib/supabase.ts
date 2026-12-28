@@ -3,6 +3,7 @@
 // If the two settings are missing, the app runs in demo mode (sample data).
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { toBn } from "./bn";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_KEY;
@@ -24,7 +25,8 @@ export function bengaliError(err: unknown): string {
     return "এই বারকোড দিয়ে আরেকটি পণ্য আছে।";
   }
   if (/row-level security|permission denied/i.test(msg)) return "এই কাজের অনুমতি নেই।";
-  // Messages written in our database functions are already in Bengali.
-  if (/[\u0980-\u09FF]/.test(msg)) return msg;
+  // Messages written in our database functions are already in Bengali
+  // (numbers inside them come as English digits, so convert those).
+  if (/[\u0980-\u09FF]/.test(msg)) return toBn(msg);
   return "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।";
 }

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { formatNum, formatTaka, parseTakaToPoisha, toBn } from "@/lib/bn";
-import { ComingSoon } from "@/components/ComingSoon";
 import { soldCounts } from "@/lib/stats";
 import { useShop } from "@/lib/store";
 
@@ -17,13 +16,7 @@ const inputCls =
   "w-full rounded-xl border-2 border-blue-200 bg-white px-3 py-3 text-xl focus:border-blue-600 focus:outline-none";
 
 export default function SalePage() {
-  const { mode } = useShop();
-  if (mode === "live") return <ComingSoon title="বিক্রি" stage="তৃতীয় ধাপে (Stage 3)" />;
-  return <SaleScreen />;
-}
-
-function SaleScreen() {
-  const { state, sell, addCustomer } = useShop();
+  const { state, sell, addCustomer, photoUrls } = useShop();
   const [step, setStep] = useState<"pick" | "pay" | "done">("pick");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Record<string, CartLine>>({});
@@ -39,6 +32,7 @@ function SaleScreen() {
   const [doneDue, setDoneDue] = useState(0);
   const saleId = useRef(crypto.randomUUID()); // same id for retries = no double sale
   const saving = useRef(false);
+  const [isSaving, setSaving] = useState(false);
 
   const counts = useMemo(() => soldCounts(state.sales), [state.sales]);
   const list = useMemo(() => {
@@ -102,19 +96,23 @@ function SaleScreen() {
     } else setCart({ ...cart, [productId]: { ...line, qty: next } });
   }
 
-  function saveNewCustomer() {
+  async function saveNewCustomer() {
     if (!newName.trim()) return setError("গ্রাহকের নাম লিখুন।");
     const phone = newPhone.replace(/\s/g, "");
     if (phone && !/^[0-9০-৯+]{6,15}$/.test(phone)) return setError("ফোন নম্বর ঠিক নেই।");
-    const c = addCustomer(newName.trim(), phone);
-    setCustomerId(c.id);
-    setShowNew(false);
-    setNewName("");
-    setNewPhone("");
-    setError("");
+    try {
+      const c = await addCustomer(newName.trim(), phone);
+      setCustomerId(c.id);
+      setShowNew(false);
+      setNewName("");
+      setNewPhone("");
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "গ্রাহক সেভ হয়নি।");
+    }
   }
 
-  function submit() {
+  async function submit() {
     if (saving.current) return; // ignore a second tap
     if (lines.some((l) => l.unitPrice <= 0)) return setError("প্রতিটি পণ্যের দাম লিখুন।");
     if (discountText && parseTakaToPoisha(discountText) === null) return setError("ছাড়ের টাকা ঠিক নেই।");
@@ -123,7 +121,10 @@ function SaleScreen() {
     if (due > 0 && !customerId) return setError("বাকি থাকলে গ্রাহক বেছে নিন বা নতুন গ্রাহক যোগ করুন।");
 
     saving.current = true;
-    const r = sell({
+    setSaving(true);
+    setError("");
+    // The same sale id is used on every retry, so a retry can never save twice.
+    const r = await sell({
       id: saleId.current,
       lines: lines.map((l) => ({ productId: l.productId, qty: l.qty, unitPrice: l.unitPrice })),
       discount,
@@ -131,9 +132,10 @@ function SaleScreen() {
       customerId: due > 0 || customerId ? customerId : null,
     });
     saving.current = false;
+    setSaving(false);
     if (!r.ok) return setError(r.error);
-    setDoneTotal(r.sale.total);
-    setDoneDue(r.sale.due);
+    setDoneTotal(r.total);
+    setDoneDue(r.due);
     setStep("done");
   }
 
@@ -309,8 +311,12 @@ function SaleScreen() {
           </p>
         )}
 
-        <button onClick={submit} className="h-16 w-full rounded-2xl bg-emerald-600 text-2xl font-bold text-white shadow">
-          বিক্রি সম্পন্ন করুন
+        <button
+          onClick={submit}
+          disabled={isSaving}
+          className="h-16 w-full rounded-2xl bg-emerald-600 text-2xl font-bold text-white shadow disabled:opacity-60"
+        >
+          {isSaving ? "সেভ হচ্ছে..." : "বিক্রি সম্পন্ন করুন"}
         </button>
       </div>
     );
@@ -351,7 +357,12 @@ function SaleScreen() {
                       {formatNum(inCart)}
                     </span>
                   )}
-                  <span className="text-5xl">{p.emoji}</span>
+                  {p.photoPath && photoUrls[p.photoPath] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={photoUrls[p.photoPath]} alt={p.name} className="h-20 w-20 rounded-xl object-cover" />
+                  ) : (
+                    <span className="text-5xl">{p.emoji}</span>
+                  )}
                   <span className="mt-1 font-bold leading-tight">{p.name}</span>
                   <span className="text-blue-700">{formatTaka(p.price)}</span>
                   <span className={`text-sm ${out ? "font-bold text-red-600" : "text-gray-500"}`}>

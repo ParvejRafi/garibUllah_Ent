@@ -2,7 +2,7 @@
 // Error with a Bengali message when something goes wrong.
 
 import { bengaliError, PHOTO_BUCKET, supabase } from "./supabase";
-import type { Product, StockMovement, Supplier } from "./types";
+import type { Customer, Product, SaleRecord, StockMovement, Summary, Supplier } from "./types";
 
 function client() {
   if (!supabase) throw new Error("ডাটাবেস চালু নেই।");
@@ -242,6 +242,162 @@ export function recordCorrection(a: {
         p_date: a.date,
       }),
     );
+  });
+}
+
+// ---- customers ----
+
+export function listCustomers(): Promise<Customer[]> {
+  return safe(async () => {
+    const rows = check(
+      await client().from("customers").select("id,name,phone").order("name"),
+    ) as { id: string; name: string; phone: string | null }[];
+    return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone ?? "", isSample: false }));
+  });
+}
+
+export function createCustomer(name: string, phone: string): Promise<Customer> {
+  return safe(async () => {
+    const r = check(
+      await client()
+        .from("customers")
+        .insert({ name, phone: phone || null })
+        .select("id,name,phone")
+        .single(),
+    ) as unknown as { id: string; name: string; phone: string | null };
+    return { id: r.id, name: r.name, phone: r.phone ?? "", isSample: false };
+  });
+}
+
+// ---- sales ----
+
+export function recordSale(a: {
+  requestId: string;
+  customerId: string | null;
+  lines: { productId: string; qty: number; unitPrice: number }[]; // unitPrice in poisha
+  discount: number; // poisha
+  paid: number; // poisha
+}): Promise<void> {
+  return safe(async () => {
+    check(
+      await client().rpc("record_sale", {
+        p_request_id: a.requestId,
+        p_customer_id: a.customerId,
+        p_date: null, // the database uses today's date in Asia/Dhaka
+        p_lines: a.lines.map((l) => ({
+          product_id: l.productId,
+          qty: l.qty,
+          unit_price: toTaka(l.unitPrice),
+        })),
+        p_discount: toTaka(a.discount),
+        p_paid: toTaka(a.paid),
+      }),
+    );
+  });
+}
+
+export function recordReturn(a: {
+  requestId: string;
+  saleId: string;
+  lines: { saleLineId: string; qty: number }[];
+  note: string;
+}): Promise<void> {
+  return safe(async () => {
+    check(
+      await client().rpc("record_return", {
+        p_request_id: a.requestId,
+        p_sale_id: a.saleId,
+        p_date: null,
+        p_lines: a.lines.map((l) => ({ sale_line_id: l.saleLineId, qty: l.qty })),
+        p_note: a.note,
+      }),
+    );
+  });
+}
+
+export function cancelSale(saleId: string, reason: string): Promise<void> {
+  return safe(async () => {
+    check(await client().rpc("cancel_sale", { p_sale_id: saleId, p_reason: reason, p_date: null }));
+  });
+}
+
+interface SaleRow {
+  id: string;
+  occurred_on: string;
+  total: string | number;
+  discount: string | number;
+  paid: string | number;
+  due: string | number;
+  returned_total: string | number;
+  refunded: string | number;
+  status: "active" | "cancelled";
+  cancel_reason: string | null;
+  customers: { name: string; phone: string | null } | null;
+  sale_lines: {
+    id: string;
+    line_no: number;
+    product_id: string;
+    product_name: string;
+    qty: string | number;
+    unit_price: string | number;
+    discount: string | number;
+    returned_qty: string | number;
+  }[];
+}
+
+export function listSales(limit = 40): Promise<SaleRecord[]> {
+  return safe(async () => {
+    const rows = check(
+      await client()
+        .from("sales")
+        .select(
+          "id,occurred_on,total,discount,paid,due,returned_total,refunded,status,cancel_reason," +
+            "customers(name,phone),sale_lines(id,line_no,product_id,product_name,qty,unit_price,discount,returned_qty)",
+        )
+        .order("created_at", { ascending: false })
+        .limit(limit),
+    ) as unknown as SaleRow[];
+    return rows.map((r) => ({
+      id: r.id,
+      occurredOn: r.occurred_on,
+      customerName: r.customers?.name ?? null,
+      customerPhone: r.customers?.phone ?? null,
+      total: toPoisha(r.total),
+      discount: toPoisha(r.discount),
+      paid: toPoisha(r.paid),
+      due: toPoisha(r.due),
+      returnedTotal: toPoisha(r.returned_total),
+      refunded: toPoisha(r.refunded),
+      status: r.status,
+      cancelReason: r.cancel_reason,
+      lines: [...r.sale_lines]
+        .sort((a, b) => a.line_no - b.line_no)
+        .map((l) => ({
+          id: l.id,
+          productId: l.product_id,
+          name: l.product_name,
+          qty: Number(l.qty),
+          unitPrice: toPoisha(l.unit_price),
+          discount: toPoisha(l.discount),
+          returnedQty: Number(l.returned_qty),
+        })),
+    }));
+  });
+}
+
+export function getSummary(dateKey: string): Promise<Summary> {
+  return safe(async () => {
+    const [day, baki] = await Promise.all([
+      client().rpc("day_summary", { p_date: dateKey }),
+      client().rpc("total_baki"),
+    ]);
+    const d = (check(day) as { sales: string; profit: string; cash_received: string }[])[0];
+    return {
+      sales: toPoisha(d.sales),
+      profit: toPoisha(d.profit),
+      cashReceived: toPoisha(d.cash_received),
+      totalDue: toPoisha(check(baki) as unknown as string),
+    };
   });
 }
 

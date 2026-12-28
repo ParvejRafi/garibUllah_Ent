@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { formatNum, formatTaka } from "@/lib/bn";
 import { useShop } from "@/lib/store";
-import { daySummary, isLow, isOut, stockValue, totalDue } from "@/lib/stats";
+import { isLow, isOut, stockValue } from "@/lib/stats";
 
 function Stat({ label, value, tone = "blue" }: { label: string; value: string; tone?: "blue" | "green" | "red" }) {
   const colors = {
@@ -20,9 +20,7 @@ function Stat({ label, value, tone = "blue" }: { label: string; value: string; t
 }
 
 export default function HomePage() {
-  const { state, today, mode } = useShop();
-  const live = mode === "live"; // sales numbers arrive in Stage 3
-  const day = daySummary(state, today);
+  const { state, summary } = useShop();
   const low = state.products.filter(isLow);
   const out = state.products.filter(isOut);
 
@@ -55,23 +53,21 @@ export default function HomePage() {
         ))}
       </div>
 
-      {live ? (
-        <p className="rounded-xl bg-yellow-50 p-3 text-sm text-yellow-900">
-          আজকের বিক্রি, লাভ ও বাকির হিসাব তৃতীয় ধাপে (Stage 3) আসবে।
-        </p>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <Stat label="আজকের বিক্রি" value={formatTaka(day.sales)} />
-            <Stat label="আজকের লাভ (খরচ বাদে নয়)" value={formatTaka(day.profit)} tone="green" />
-            <Stat label="আজ নগদ পেয়েছি" value={formatTaka(day.cashReceived)} tone="green" />
-            <Stat label="মোট বাকি" value={formatTaka(totalDue(state.sales))} tone="red" />
-          </div>
-          <p className="text-sm text-gray-500">
-            লাভ মানে বিক্রির দাম থেকে মালের কেনা দাম বাদ দিলে যা থাকে। দোকান ভাড়া ও বেতন এখানে ধরা নেই।
-          </p>
-        </>
-      )}
+      <Link href="/history" className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
+        <span className="text-lg font-bold">📋 বিক্রির খাতা</span>
+        <span className="text-sm text-gray-500">আগের বিক্রি, বাতিল, ফেরত →</span>
+      </Link>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Stat label="আজকের বিক্রি" value={formatTaka(summary.sales)} />
+        <Stat label="আজকের লাভ (ভাড়া-বেতন ধরা নেই)" value={formatTaka(summary.profit)} tone="green" />
+        <Stat label="আজ নগদ পেয়েছি" value={formatTaka(summary.cashReceived)} tone="green" />
+        <Stat label="মোট বাকি" value={formatTaka(summary.totalDue)} tone="red" />
+      </div>
+      <p className="text-sm text-gray-500">
+        লাভ মানে বিক্রির দাম থেকে মালের কেনা দাম বাদ দিলে যা থাকে। দোকান ভাড়া ও কর্মচারীর বেতন এখানে ধরা নেই। বাকিতে
+        বিক্রি করলেও লাভ বিক্রির দিনেই ধরা হয়, আর নগদ আলাদা দেখানো হয়।
+      </p>
 
       <Stat label="স্টকে মালের দাম (কেনা দামে)" value={formatTaka(stockValue(state.products))} />
 

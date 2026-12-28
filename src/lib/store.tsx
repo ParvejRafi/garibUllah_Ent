@@ -10,14 +10,26 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { dhakaDateKey } from "./dates";
 import * as db from "./db";
 import { buildSampleState } from "./sampleData";
-import { createSale, type SaleInput, type SaleResult } from "./sales";
+import { createSale } from "./sales";
 import { bengaliError, isConfigured, supabase } from "./supabase";
-import type { Customer, Product, ShopState, Supplier } from "./types";
+import { daySummary, totalDue } from "./stats";
+import type { Customer, Product, ShopState, Summary, Supplier } from "./types";
 
 const KEY = "shop-sample-v1";
 const EMPTY: ShopState = { products: [], customers: [], sales: [] };
+const EMPTY_SUMMARY: Summary = { sales: 0, profit: 0, cashReceived: 0, totalDue: 0 };
 
 export type Phase = "loading" | "login" | "setup" | "ready";
+
+export interface SellInput {
+  id: string; // made once per sale screen; a repeat of the same id is saved only once
+  lines: { productId: string; qty: number; unitPrice: number }[]; // poisha
+  discount: number; // poisha
+  paid: number; // poisha
+  customerId: string | null;
+}
+
+export type SellResult = { ok: true; total: number; due: number } | { ok: false; error: string };
 
 export interface Store {
   mode: "demo" | "live";
@@ -27,10 +39,11 @@ export interface Store {
   archived: Product[];
   suppliers: Supplier[];
   photoUrls: Record<string, string>; // photo path -> temporary private link
+  summary: Summary; // today's numbers
   shopId: string | null;
   today: string;
-  sell: (input: Omit<SaleInput, "dateKey">) => SaleResult;
-  addCustomer: (name: string, phone: string) => Customer;
+  sell: (input: SellInput) => Promise<SellResult>;
+  addCustomer: (name: string, phone: string) => Promise<Customer>;
   resetSample: () => void;
   clearSample: () => void;
   refresh: () => Promise<void>;
@@ -81,15 +94,16 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
   }, [state, ready]);
 
   const sell = useCallback(
-    (input: Omit<SaleInput, "dateKey">): SaleResult => {
+    async (input: SellInput): Promise<SellResult> => {
       const result = createSale(state, { ...input, dateKey: dhakaDateKey() });
-      if (result.ok && !result.duplicate) setState(result.state);
-      return result;
+      if (!result.ok) return result;
+      if (!result.duplicate) setState(result.state);
+      return { ok: true, total: result.sale.total, due: result.sale.due };
     },
     [state],
   );
 
-  const addCustomer = useCallback((name: string, phone: string): Customer => {
+  const addCustomer = useCallback(async (name: string, phone: string): Promise<Customer> => {
     const c: Customer = { id: crypto.randomUUID(), name, phone, isSample: false };
     setState((s) => ({ ...s, customers: [...s.customers, c] }));
     return c;
@@ -107,6 +121,11 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const summary = useMemo<Summary>(() => {
+    const d = daySummary(state, today);
+    return { sales: d.sales, profit: d.profit, cashReceived: d.cashReceived, totalDue: totalDue(state.sales) };
+  }, [state, today]);
+
   const value = useMemo<Store>(
     () => ({
       mode: "demo",
@@ -116,6 +135,7 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
       archived: [],
       suppliers: [],
       photoUrls: {},
+      summary,
       shopId: null,
       today,
       sell,
@@ -130,7 +150,7 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
       signOut: noop,
       setupShop: async () => null,
     }),
-    [ready, state, today, sell, addCustomer, resetSample, clearSample],
+    [ready, state, summary, today, sell, addCustomer, resetSample, clearSample],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -143,8 +163,10 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
   const [shopId, setShopId] = useState<string | null>(null);
   const [shopChecked, setShopChecked] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
+  const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
   const today = dhakaDateKey();
   const userId = session?.user.id ?? null;
 
@@ -158,9 +180,16 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    const [p, s] = await Promise.all([db.listProducts(), db.listSuppliers()]);
+    const [p, s, c, sum] = await Promise.all([
+      db.listProducts(),
+      db.listSuppliers(),
+      db.listCustomers(),
+      db.getSummary(dhakaDateKey()),
+    ]);
     setProducts(p);
     setSuppliers(s);
+    setCustomers(c);
+    setSummary(sum);
     const paths = p.map((x) => x.photoPath).filter((x): x is string => Boolean(x));
     setPhotoUrls(await db.signedPhotoUrls(paths));
   }, []);
@@ -225,6 +254,35 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
     return s;
   }, []);
 
+  const addCustomer = useCallback(async (name: string, phone: string) => {
+    const c = await db.createCustomer(name, phone);
+    setCustomers((list) => [...list, c].sort((a, b) => a.name.localeCompare(b.name)));
+    return c;
+  }, []);
+
+  // One database transaction. A failure (for example no internet) saves nothing.
+  const sell = useCallback(
+    async (input: SellInput): Promise<SellResult> => {
+      try {
+        await db.recordSale({
+          requestId: input.id,
+          customerId: input.customerId,
+          lines: input.lines,
+          discount: input.discount,
+          paid: input.paid,
+        });
+      } catch (e) {
+        return { ok: false, error: bengaliError(e) };
+      }
+      const gross = input.lines.reduce((a, l) => a + l.qty * l.unitPrice, 0);
+      const total = gross - input.discount;
+      // The sale is saved. Reloading the numbers is best effort.
+      refresh().catch(() => {});
+      return { ok: true, total, due: total - input.paid };
+    },
+    [refresh],
+  );
+
   let phase: Phase = "ready";
   if (!authChecked) phase = "loading";
   else if (!session) phase = "login";
@@ -236,17 +294,16 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
       mode: "live",
       phase,
       ready: phase === "ready",
-      // Sales, customers and baki come in later stages, so they are empty for now.
-      state: { products: products.filter((p) => !p.archived), customers: [], sales: [] },
+      // Baki, payments and reports come in later stages.
+      state: { products: products.filter((p) => !p.archived), customers, sales: [] },
       archived: products.filter((p) => p.archived),
       suppliers,
       photoUrls,
+      summary,
       shopId,
       today,
-      sell: () => ({ ok: false, error: "বিক্রি সেভ করা তৃতীয় ধাপে (Stage 3) চালু হবে।" }),
-      addCustomer: () => {
-        throw new Error("গ্রাহক যোগ করা তৃতীয় ধাপে চালু হবে।");
-      },
+      sell,
+      addCustomer,
       resetSample: () => {},
       clearSample: () => {},
       refresh,
@@ -255,7 +312,7 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
       signOut,
       setupShop,
     }),
-    [phase, products, suppliers, photoUrls, shopId, today, refresh, addSupplier, signIn, signOut, setupShop],
+    [phase, products, customers, suppliers, photoUrls, summary, shopId, today, sell, addCustomer, refresh, addSupplier, signIn, signOut, setupShop],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

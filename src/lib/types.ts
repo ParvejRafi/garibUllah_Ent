@@ -26,6 +26,40 @@ export interface Supplier {
   phone: string | null;
 }
 
+export interface SaleRecordLine {
+  id: string;
+  productId: string;
+  name: string;
+  qty: number;
+  unitPrice: number; // poisha
+  discount: number; // poisha
+  returnedQty: number;
+}
+
+/** A sale as shown in the sales history (live mode). */
+export interface SaleRecord {
+  id: string;
+  occurredOn: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  total: number; // poisha
+  discount: number;
+  paid: number;
+  due: number;
+  returnedTotal: number;
+  refunded: number;
+  status: "active" | "cancelled";
+  cancelReason: string | null;
+  lines: SaleRecordLine[];
+}
+
+export interface Summary {
+  sales: number; // poisha
+  profit: number; // gross profit, before rent and salaries
+  cashReceived: number;
+  totalDue: number;
+}
+
 export interface StockMovement {
   id: string;
   productId: string;

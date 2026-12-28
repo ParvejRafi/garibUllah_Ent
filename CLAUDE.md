@@ -36,7 +36,10 @@ Read `AGENTS.md` too: this Next.js version differs from older ones. Check `node_
   - **Two modes**: no `.env.local` -> demo mode with sample data (Stage 1 behaviour). With `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_KEY` -> live mode (login + database). In live mode বিক্রি, বাকি, রিপোর্ট and the sales numbers on হোম show "coming soon" until Stages 3-5.
   - Not yet: Excel/CSV import (Stage 5), barcode camera scan (Stage 6), best-seller ordering (needs sales).
   - Decisions: `purchases` is one row per stock-in (single product), no purchase_lines table. `avg_cost` is numeric(14,4). Migrations are pasted by the owner into the Supabase SQL editor, in order. Tell the owner not to enter real data until Stage 6 backups exist.
-- [ ] Stage 3 — Sales on the database, returns, cancel, profit.
+- [~] **Stage 3** — Built and tested (50 tests incl. 22 SQL tests in `src/lib/sales-db.test.ts`); waiting for the owner to run `supabase/migrations/0003_stage3_sales.sql` and try it. Adds customers, sales, sale_lines (saved `unit_cost`), sale_returns, `record_sale`, `record_return`, `cancel_sale`, `day_summary`, `total_baki`, `allocate_discount`. Screens: real sale flow on the database, sales history `/history` with return and cancel (live mode only), home numbers from `day_summary`.
+  - Rules chosen: a **return** is a dated adjustment (reduces that day's sales/profit/cash; goes back to stock at the saved cost via weighted average; reduces the sale's baki first, extra is cash refunded). A **cancel** removes the whole sale (as if it never happened); it is refused if the sale has returns. `sales.due` is a generated column; `sales.paid` is what Stage 4 collections will add to; `paid_at_sale` is the cash at the moment of sale. Stage 4 must also block cancelling a sale that has later collections, and extend `total_baki()` with opening dues.
+  - Sale quantity in the UI is whole numbers only; the database allows decimals.
+  - Demo mode has no history/return/cancel screen.
 - [ ] Stage 4 — Baki khata and payments (age groups, slow payers, call, WhatsApp reminder).
 - [ ] Stage 5 — Dashboard, rankings, reports, Excel/CSV import and export.
 - [ ] Stage 6 — Barcode scan, home-screen install (PWA), deployment, backup + restore.
