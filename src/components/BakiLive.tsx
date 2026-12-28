@@ -190,7 +190,7 @@ export function BakiLive() {
         </button>
         {showAll && (
           <div className="mt-2 space-y-2">
-            <p className="text-sm text-gray-500">ভুল করে যোগ করা গ্রাহক এখান থেকে মুছতে পারবেন। যার বিক্রি বা টাকা জমার হিসাব আছে তাকে মোছা যায় না।</p>
+            <p className="text-sm text-gray-500">যে কোনো গ্রাহককে এখান থেকে মুছতে পারবেন, বাকি থাকলেও। মুছলে তার সব হিসাব চলে যায়।</p>
             {state.customers.length === 0 && <p className="text-gray-500">কোনো গ্রাহক নেই।</p>}
             {state.customers.map((c) => (
               <div key={c.id} className="space-y-2 rounded-2xl bg-white p-3 shadow-sm">
@@ -245,7 +245,10 @@ function DeleteCustomer({
   }
   return (
     <div className="space-y-2 rounded-xl bg-red-50 p-3">
-      <p className="font-bold text-red-900">&ldquo;{name}&rdquo; কে মুছে ফেলবেন? নিশ্চিত?</p>
+      <p className="font-bold text-red-900">
+        &ldquo;{name}&rdquo; কে মুছে ফেলবেন? তার সব বিক্রি, বাকি ও জমার হিসাব মুছে যাবে, আর তাকে বিক্রি করা মাল স্টকে ফিরে আসবে।
+        এটা আর ফেরানো যাবে না। নিশ্চিত?
+      </p>
       <div className="grid grid-cols-2 gap-2">
         <button onClick={() => setConfirm(false)} className="h-11 rounded-xl bg-white font-bold">
           না

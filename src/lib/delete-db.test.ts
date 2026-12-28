@@ -52,6 +52,7 @@ beforeAll(async () => {
     "0004_stage4_baki.sql",
     "0005_stage5_reports.sql",
     "0006_safe_delete.sql",
+    "0007_delete_customer_anyway.sql",
   ]) {
     await db.exec(readFileSync(join(__dirname, "../../supabase/migrations", f), "utf8"));
   }
@@ -120,21 +121,57 @@ describe("delete customer", () => {
     expect(await count("select count(*) n from public.sales where customer_id=$1", [c])).toBe(0);
   });
 
-  it("refuses a customer who has paid something", async () => {
+  it("deletes a customer who paid part of an old due, wiping the payment too", async () => {
     const c = await customer("টাকা দিয়েছে");
     await owner(() => db.query("select public.record_opening_due($1,$2,500,$3,null)", [rid(), c, TODAY]));
     await owner(() => db.query("select public.record_payment($1,$2,100,$3,null)", [rid(), c, TODAY]));
-    expect(await owner(() => errorOf(db.query("select public.delete_customer($1)", [c])))).toContain("টাকা জমার হিসাব");
-    expect(await count("select count(*) n from public.customers where id=$1", [c])).toBe(1);
+    await owner(() => db.query("select public.delete_customer($1)", [c]));
+    expect(await count("select count(*) n from public.customers where id=$1", [c])).toBe(0);
+    expect(await count("select count(*) n from public.payments where customer_id=$1", [c])).toBe(0);
+    expect(await count("select count(*) n from public.sales where customer_id=$1", [c])).toBe(0);
   });
 
-  it("refuses a customer who bought something on baki", async () => {
+  it("deletes a customer who still owes money; stock and numbers go back as before", async () => {
+    const before = await owner(() => db.query<Record<string, string>>("select * from public.day_summary($1)", [TODAY]));
     const c = await customer("বাকিতে কিনেছে");
     const p = await product("পণ্য", 5);
-    await owner(() =>
-      db.query("select public.record_sale($1,$2,$3,$4::jsonb,0,0)", [rid(), c, TODAY, JSON.stringify([{ product_id: p, qty: 1, unit_price: 100 }])]),
+    const sale = await owner(() =>
+      db.query<{ id: string }>("select public.record_sale($1,$2,$3,$4::jsonb,0,0) as id", [
+        rid(), c, TODAY, JSON.stringify([{ product_id: p, qty: 2, unit_price: 150 }]),
+      ]),
     );
-    expect(await owner(() => errorOf(db.query("select public.delete_customer($1)", [c])))).toContain("বিক্রির হিসাব");
+    expect(sale.rows[0].id).toBeTruthy();
+    expect(await count("select stock n from public.products where id=$1", [p])).toBe(3);
+
+    await owner(() => db.query("select public.delete_customer($1)", [c]));
+
+    expect(await count("select count(*) n from public.customers where id=$1", [c])).toBe(0);
+    expect(await count("select count(*) n from public.sales where customer_id=$1", [c])).toBe(0);
+    expect(await count("select count(*) n from public.sale_lines where product_id=$1", [p])).toBe(0);
+    expect(await count("select stock n from public.products where id=$1", [p])).toBe(5);
+    const after = await owner(() => db.query<Record<string, string>>("select * from public.day_summary($1)", [TODAY]));
+    expect(after.rows[0]).toEqual(before.rows[0]);
+    const mismatch = await owner(() => db.query<{ n: string }>("select count(*) n from public.stock_mismatches()"));
+    expect(Number(mismatch.rows[0].n)).toBe(0);
+    // a product whose sales were wiped can now be deleted too
+    await owner(() => db.query("select public.delete_product($1)", [p]));
+  });
+
+  it("handles a customer with a return and a cancelled sale", async () => {
+    const c = await customer("ফেরত ও বাতিল");
+    const p = await product("পণ্য২", 10);
+    const lines = JSON.stringify([{ product_id: p, qty: 4, unit_price: 100 }]);
+    const s1 = (await owner(() => db.query<{ id: string }>("select public.record_sale($1,$2,$3,$4::jsonb,0,0) as id", [rid(), c, TODAY, lines]))).rows[0].id;
+    const s2 = (await owner(() => db.query<{ id: string }>("select public.record_sale($1,$2,$3,$4::jsonb,0,0) as id", [rid(), c, TODAY, lines]))).rows[0].id;
+    await owner(() => db.query("select public.cancel_sale($1,'ভুল',$2)", [s2, TODAY]));
+    const line = (await db.query<{ id: string }>("select id from public.sale_lines where sale_id=$1", [s1])).rows[0].id;
+    await owner(() =>
+      db.query("select public.record_return($1,$2,$3,$4::jsonb,null)", [rid(), s1, TODAY, JSON.stringify([{ sale_line_id: line, qty: 1 }])]),
+    );
+    await owner(() => db.query("select public.delete_customer($1)", [c]));
+    expect(await count("select stock n from public.products where id=$1", [p])).toBe(10);
+    const mismatch = await owner(() => db.query<{ n: string }>("select count(*) n from public.stock_mismatches()"));
+    expect(Number(mismatch.rows[0].n)).toBe(0);
   });
 
   it("another shop's user cannot delete it", async () => {

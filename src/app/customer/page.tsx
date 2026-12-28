@@ -227,12 +227,12 @@ function Customer() {
             onClick={() => setConfirmDelete(true)}
             className="h-12 w-full rounded-xl bg-red-50 font-bold text-red-700"
           >
-            🗑 এই গ্রাহক মুছুন (ভুল করে লিখলে)
+            🗑 এই গ্রাহক মুছুন
           </button>
         ) : (
           <div className="space-y-2 rounded-2xl bg-red-50 p-3">
             <p className="font-bold text-red-900">
-              &ldquo;{customer?.name}&rdquo; গ্রাহকটি মুছে যাবে। যার বিক্রি বা টাকা জমার হিসাব আছে তাকে মোছা যাবে না। নিশ্চিত?
+              &ldquo;{customer?.name}&rdquo; গ্রাহকের সব বিক্রি, বাকি ও জমার হিসাব মুছে যাবে, আর তাকে বিক্রি করা মাল স্টকে ফিরে আসবে। এটা আর ফেরানো যাবে না। নিশ্চিত?
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => setConfirmDelete(false)} className="h-12 rounded-xl bg-white font-bold">
