@@ -103,7 +103,7 @@ beforeAll(async () => {
   await target.exec(
     `insert into public.shop_members (shop_id, user_id, role) select id, '${NEW_OWNER}', 'owner' from public.shops`,
   );
-});
+}, 60_000); // two databases + dump + restore: slow when every test file runs at once
 
 describe("backup and restore", () => {
   it("the backup file is encrypted (no readable shop data inside)", () => {
