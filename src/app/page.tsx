@@ -119,6 +119,17 @@ export default function HomePage() {
         <ChevronIcon className="h-5 w-5 text-slate-400" />
       </Link>
 
+      <Link href="/dealers" className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+          <TruckIcon className="h-5 w-5" />
+        </span>
+        <span className="flex-1">
+          <span className="block font-bold">ডিলারের খাতা</span>
+          <span className="block text-sm text-slate-500">কে কী মাল দিল, কত টাকা দিলাম, কত দেনা</span>
+        </span>
+        <ChevronIcon className="h-5 w-5 text-slate-400" />
+      </Link>
+
       <Link href="/history" className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
           <ListIcon className="h-5 w-5" />

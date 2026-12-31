@@ -24,6 +24,49 @@ export interface Supplier {
   id: string;
   name: string;
   phone: string | null;
+  address?: string | null;
+  note?: string | null;
+}
+
+/** What the shop owes one dealer (money in poisha). */
+export interface SupplierBalance {
+  supplierId: string;
+  name: string;
+  phone: string | null;
+  bought: number; // goods taken (qty x rate)
+  paid: number; // money given
+  opening: number; // old paper-book due
+  due: number; // opening + bought - paid; negative = paid in advance
+  purchasesCount: number;
+  lastPurchaseOn: string | null;
+  lastPaymentOn: string | null;
+}
+
+export interface SupplierPurchase {
+  id: string;
+  occurredOn: string;
+  productName: string;
+  unit: string;
+  qty: number;
+  unitCost: number; // poisha
+  total: number; // poisha
+  createdAt: string;
+}
+
+export interface SupplierEntry {
+  id: string;
+  kind: "payment" | "opening";
+  amount: number; // poisha
+  occurredOn: string;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface SupplierNote {
+  id: string;
+  note: string;
+  occurredOn: string;
+  createdAt: string;
 }
 
 export interface SaleRecordLine {

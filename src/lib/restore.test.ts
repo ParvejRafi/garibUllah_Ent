@@ -22,6 +22,8 @@ const MIGRATIONS = [
   "0006_safe_delete.sql",
   "0007_delete_customer_anyway.sql",
   "0008_quick_sale_reports.sql",
+  "0009_cancel_today.sql",
+  "0010_dealers.sql",
 ];
 
 async function freshDb(users: string[]): Promise<PGlite> {

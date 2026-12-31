@@ -14,6 +14,10 @@ import type {
   StockMovement,
   Summary,
   Supplier,
+  SupplierBalance,
+  SupplierEntry,
+  SupplierNote,
+  SupplierPurchase,
 } from "./types";
 
 function client() {
@@ -157,6 +161,8 @@ const BACKUP_TABLES = [
   "sale_return_lines",
   "payments",
   "payment_allocations",
+  "supplier_entries",
+  "supplier_notes",
 ] as const;
 
 /** Reads every table of the shop (in pages) and returns one JSON file as text. */
@@ -198,20 +204,172 @@ export function deleteCustomer(id: string): Promise<void> {
 
 export function listSuppliers(): Promise<Supplier[]> {
   return safe(async () => {
-    return check(await client().from("suppliers").select("id,name,phone").order("name")) as Supplier[];
+    return check(await client().from("suppliers").select("id,name,phone,address,note").order("name")) as Supplier[];
   });
 }
 
-export function createSupplier(name: string, phone: string): Promise<Supplier> {
+export function createSupplier(name: string, phone: string, address = ""): Promise<Supplier> {
   return safe(async () => {
     const row = check(
       await client()
         .from("suppliers")
-        .insert({ name, phone: phone || null })
+        .insert(address ? { name, phone: phone || null, address } : { name, phone: phone || null })
         .select("id,name,phone")
         .single(),
     );
     return row as unknown as Supplier;
+  });
+}
+
+export function updateSupplier(id: string, a: { name: string; phone: string; address: string; note: string }): Promise<void> {
+  return safe(async () => {
+    check(
+      await client()
+        .from("suppliers")
+        .update({ name: a.name, phone: a.phone || null, address: a.address || null, note: a.note || null })
+        .eq("id", id)
+        .select("id")
+        .single(),
+    );
+  });
+}
+
+export function listSupplierBalances(): Promise<SupplierBalance[]> {
+  return safe(async () => {
+    const rows = check(await client().rpc("supplier_balances")) as {
+      supplier_id: string;
+      name: string;
+      phone: string | null;
+      bought: string | number;
+      paid: string | number;
+      opening: string | number;
+      due: string | number;
+      purchases_count: number;
+      last_purchase_on: string | null;
+      last_payment_on: string | null;
+    }[];
+    return rows.map((r) => ({
+      supplierId: r.supplier_id,
+      name: r.name,
+      phone: r.phone,
+      bought: toPoisha(r.bought),
+      paid: toPoisha(r.paid),
+      opening: toPoisha(r.opening),
+      due: toPoisha(r.due),
+      purchasesCount: Number(r.purchases_count),
+      lastPurchaseOn: r.last_purchase_on,
+      lastPaymentOn: r.last_payment_on,
+    }));
+  });
+}
+
+/** Goods taken from one dealer (purchases only, not opening stock), newest first. */
+export function listSupplierPurchases(supplierId: string): Promise<SupplierPurchase[]> {
+  return safe(async () => {
+    const rows = check(
+      await client()
+        .from("purchases")
+        .select("id,occurred_on,qty,unit_cost,created_at,products(name,unit)")
+        .eq("supplier_id", supplierId)
+        .eq("kind", "purchase")
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(1000),
+    ) as unknown as {
+      id: string;
+      occurred_on: string;
+      qty: string | number;
+      unit_cost: string | number;
+      created_at: string;
+      products: { name: string; unit: string } | null;
+    }[];
+    return rows.map((r) => ({
+      id: r.id,
+      occurredOn: r.occurred_on,
+      productName: r.products?.name ?? "",
+      unit: r.products?.unit ?? "",
+      qty: Number(r.qty),
+      unitCost: toPoisha(r.unit_cost),
+      total: toPoisha(Math.round(Number(r.qty) * Number(r.unit_cost) * 100) / 100),
+      createdAt: r.created_at,
+    }));
+  });
+}
+
+export function listSupplierEntries(supplierId: string): Promise<SupplierEntry[]> {
+  return safe(async () => {
+    const rows = check(
+      await client()
+        .from("supplier_entries")
+        .select("id,kind,amount,occurred_on,note,created_at")
+        .eq("supplier_id", supplierId)
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(1000),
+    ) as { id: string; kind: "payment" | "opening"; amount: string | number; occurred_on: string; note: string | null; created_at: string }[];
+    return rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      amount: toPoisha(r.amount),
+      occurredOn: r.occurred_on,
+      note: r.note,
+      createdAt: r.created_at,
+    }));
+  });
+}
+
+export function listSupplierNotes(supplierId: string): Promise<SupplierNote[]> {
+  return safe(async () => {
+    const rows = check(
+      await client()
+        .from("supplier_notes")
+        .select("id,note,occurred_on,created_at")
+        .eq("supplier_id", supplierId)
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(1000),
+    ) as { id: string; note: string; occurred_on: string; created_at: string }[];
+    return rows.map((r) => ({ id: r.id, note: r.note, occurredOn: r.occurred_on, createdAt: r.created_at }));
+  });
+}
+
+export function recordSupplierEntry(a: {
+  requestId: string;
+  supplierId: string;
+  kind: "payment" | "opening";
+  amount: number; // poisha
+  date: string;
+  note: string;
+}): Promise<void> {
+  return safe(async () => {
+    check(
+      await client().rpc("record_supplier_entry", {
+        p_request_id: a.requestId,
+        p_supplier_id: a.supplierId,
+        p_kind: a.kind,
+        p_amount: toTaka(a.amount),
+        p_date: a.date,
+        p_note: a.note,
+      }),
+    );
+  });
+}
+
+export function deleteSupplierEntry(id: string): Promise<void> {
+  return safe(async () => {
+    check(await client().rpc("delete_supplier_entry", { p_id: id }));
+  });
+}
+
+export function addSupplierNote(supplierId: string, date: string, note: string): Promise<void> {
+  return safe(async () => {
+    check(await client().rpc("add_supplier_note", { p_supplier_id: supplierId, p_date: date, p_note: note }));
+  });
+}
+
+export function deleteSupplierNote(id: string): Promise<void> {
+  return safe(async () => {
+    check(await client().rpc("delete_supplier_note", { p_id: id }));
   });
 }
 

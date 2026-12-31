@@ -26,7 +26,7 @@ const count = async (table: string) => Number((await db.query<{ n: string }>(`se
 
 const TABLES = [
   "payment_allocations", "payments", "sale_return_lines", "sale_returns", "sale_lines", "sales",
-  "customers", "stock_movements", "purchases", "import_batches", "products", "suppliers",
+  "customers", "stock_movements", "purchases", "import_batches", "products", "supplier_entries", "supplier_notes", "suppliers",
 ];
 
 beforeAll(async () => {
@@ -44,6 +44,7 @@ beforeAll(async () => {
   for (const f of [
     "0001_stage2_core.sql", "0003_stage3_sales.sql", "0004_stage4_baki.sql",
     "0005_stage5_reports.sql", "0006_safe_delete.sql", "0007_delete_customer_anyway.sql", "0008_quick_sale_reports.sql",
+    "0009_cancel_today.sql", "0010_dealers.sql",
   ]) {
     await db.exec(readFileSync(join(__dirname, "../../supabase/migrations", f), "utf8"));
   }
@@ -54,6 +55,10 @@ beforeAll(async () => {
   await owner(async () => {
     const p = (await db.query<{ id: string }>("insert into public.products (name, price) values ('ফ্যান', 2400) returning id")).rows[0].id;
     await db.query("select public.record_stock_in($1,$2,10,2000,$3,null,'opening')", [rid(), p, TODAY]);
+    const d = (await db.query<{ id: string }>("insert into public.suppliers (name) values ('ডিলার') returning id")).rows[0].id;
+    await db.query("select public.record_stock_in($1,$2,2,1900,$3,$4,'purchase')", [rid(), p, TODAY, d]);
+    await db.query("select public.record_supplier_entry($1,$2,'payment',1000,null,null)", [rid(), d]);
+    await db.query("select public.add_supplier_note($1,null,'নোট')", [d]);
     const c = (await db.query<{ id: string }>("insert into public.customers (name) values ('করিম') returning id")).rows[0].id;
     const sale = (await db.query<{ id: string }>("select public.record_sale($1,$2,$3,$4::jsonb,0,0) as id", [
       rid(), c, TODAY, JSON.stringify([{ product_id: p, qty: 3, unit_price: 2400 }]),

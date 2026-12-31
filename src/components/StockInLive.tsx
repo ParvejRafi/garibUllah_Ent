@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatNum, formatTaka, parseNumber, parseTakaToPoisha, toBn } from "@/lib/bn";
 import * as db from "@/lib/db";
@@ -24,7 +25,7 @@ const kindLabel: Record<string, string> = {
 
 const reasons = ["নষ্ট হয়েছে", "হারিয়ে গেছে", "গণনায় ভুল ছিল", "অন্য কারণ"];
 
-export function StockInLive() {
+export function StockInLive({ presetSupplierId = "" }: { presetSupplierId?: string }) {
   const { state, archived, suppliers, refresh, today } = useShop();
   const [tab, setTab] = useState<Tab>("purchase");
   const [query, setQuery] = useState("");
@@ -32,7 +33,8 @@ export function StockInLive() {
   const [qtyText, setQtyText] = useState("");
   const [rateText, setRateText] = useState("");
   const [date, setDate] = useState(today);
-  const [supplierId, setSupplierId] = useState("");
+  const [supplierId, setSupplierId] = useState(presetSupplierId);
+  const [savedDealer, setSavedDealer] = useState("");
   const [decrease, setDecrease] = useState(true);
   const [reason, setReason] = useState(reasons[0]);
   const [otherReason, setOtherReason] = useState("");
@@ -67,7 +69,8 @@ export function StockInLive() {
 
   function choose(p: Product) {
     setProduct(p);
-    setSupplierId(p.supplierId ?? "");
+    setSupplierId(presetSupplierId || p.supplierId || "");
+    setSavedDealer("");
     setError("");
     setSuccess("");
   }
@@ -117,6 +120,7 @@ export function StockInLive() {
       await refresh();
       await loadMovements();
       setSuccess(`সেভ হয়েছে ✓ "${product.name}" এর স্টক ঠিক করা হয়েছে।`);
+      setSavedDealer(tab === "purchase" ? supplierId : "");
       setProduct(null);
       setQuery("");
       setQtyText("");
@@ -169,6 +173,11 @@ export function StockInLive() {
       {success && (
         <p role="status" className="rounded-xl bg-green-100 p-3 font-medium text-green-800">
           {success}
+          {savedDealer && (
+            <Link href={`/dealer/?id=${savedDealer}`} className="mt-1 block font-bold text-blue-700 underline">
+              ডিলারের খাতা দেখুন / টাকা দিলে লিখুন →
+            </Link>
+          )}
         </p>
       )}
 
@@ -290,7 +299,7 @@ export function StockInLive() {
 
           {tab === "purchase" && (
             <label className="block">
-              <span className="mb-1 block font-medium">সাপ্লায়ার (থাকলে)</span>
+              <span className="mb-1 block font-medium">কোন ডিলার দিল (থাকলে)</span>
               <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={inputCls}>
                 <option value="">কেউ না</option>
                 {suppliers.map((s) => (
@@ -299,6 +308,9 @@ export function StockInLive() {
                   </option>
                 ))}
               </select>
+              <Link href="/dealers" className="mt-1 inline-block text-sm text-blue-700 underline">
+                নতুন ডিলার যোগ করুন / ডিলারের খাতা
+              </Link>
             </label>
           )}
 
