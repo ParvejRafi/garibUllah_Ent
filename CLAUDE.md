@@ -1,6 +1,6 @@
 # দোকানের খাতা — Electronics shop inventory, sales and baki app
 
-Owner is a shop owner in Bangladesh, **not a programmer**. Explain in simple words and say exactly what to click or paste. Chat replies to the owner are in Bengali. Code and code comments are in English. The whole app UI is simple everyday Bengali (বাকি, মাল, স্টক, লাভ).
+Owner is a shop owner in Bangladesh, **not a programmer**. Explain in simple words and say exactly what to click or paste. Chat replies to the owner are in simple English (owner asked, 2026-12-31). Code and code comments are in English. The whole app UI is simple everyday Bengali (বাকি, মাল, স্টক, লাভ).
 
 Read `AGENTS.md` too: this Next.js version differs from older ones. Check `node_modules/next/dist/docs/` before using Next APIs.
 
