@@ -2,11 +2,13 @@
 // Edit freely: empty values are simply not shown on the website.
 
 export const SHOP_CONTACT = {
-  phone: "", // e.g. "01711000000" — shows "ফোন করুন" buttons
-  whatsapp: "", // e.g. "01711000000" — shows a WhatsApp button
-  address: "", // e.g. "১২ স্টেশন রোড, ..."
-  hours: "", // e.g. "প্রতিদিন সকাল ৯টা থেকে রাত ১০টা, শুক্রবার জুমার সময় বন্ধ"
-  mapUrl: "", // a Google Maps link to the shop
+  phone: "01717865348", // shows "ফোন করুন" buttons
+  whatsapp: "01717865348", // shows a WhatsApp button
+  address: "পুটিজুরি জামে মসজিদের কাছে, পুটিজুরি বাজার, বাহুবল, হবিগঞ্জ",
+  hours: "প্রতিদিন সকাল ৯টা – রাত ১০টা",
+  // Google Maps directions to the shop (tracking parts of the shared link removed).
+  mapUrl:
+    "https://www.google.com/maps/dir//Putijuri+Bazar,+Bahubal,+Habiganj,+CH37%2BRP5,+Bazar,+Dhaka+-+Sylhet+Hwy,+Putijuri/@24.4092422,91.5696395,15z/data=!4m8!4m7!1m0!1m5!1m1!1s0x375169001070eb27:0xaaa640ad6510ece1!2m2!1d91.5644068!2d24.4044284",
 };
 
 export interface Category {
