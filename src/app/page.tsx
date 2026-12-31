@@ -7,6 +7,7 @@ import {
   LedgerIcon,
   ListIcon,
   ParcelIcon,
+  PrintIcon,
   SellIcon,
   TruckIcon,
 } from "@/components/Icons";
@@ -106,6 +107,17 @@ export default function HomePage() {
         * লাভ মানে বিক্রির দাম থেকে মালের কেনা দাম বাদ দিলে যা থাকে। দোকান ভাড়া ও কর্মচারীর বেতন এখানে ধরা নেই। বাকিতে
         বিক্রি করলেও লাভ বিক্রির দিনেই ধরা হয়, আর নগদ আলাদা দেখানো হয়।
       </p>
+
+      <Link href="/day" className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+          <PrintIcon className="h-5 w-5" />
+        </span>
+        <span className="flex-1">
+          <span className="block font-bold">আজকের পুরো হিসাব</span>
+          <span className="block text-sm text-slate-500">বিক্রি, বাকি, আদায় · প্রিন্ট / PDF</span>
+        </span>
+        <ChevronIcon className="h-5 w-5 text-slate-400" />
+      </Link>
 
       <Link href="/history" className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">

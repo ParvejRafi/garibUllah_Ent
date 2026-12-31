@@ -27,3 +27,43 @@ export function addDays(dateKey: string, days: number): string {
   const t = new Date(Date.UTC(y, m - 1, d + days));
   return t.toISOString().slice(0, 10);
 }
+
+const BN_MONTHS = [
+  "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+  "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর",
+];
+const BN_WEEKDAYS = ["রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার"];
+
+const bnDigits = (v: string | number) => String(v).replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
+
+/** "2026-12-05" -> "৫ ডিসেম্বর". */
+export function bnDayMonth(dateKey: string): string {
+  const [, m, d] = dateKey.split("-").map(Number);
+  return `${bnDigits(d)} ${BN_MONTHS[m - 1]}`;
+}
+
+/** "2026-12-05" -> "৫ ডিসেম্বর ২০২৬". */
+export function bnDate(dateKey: string): string {
+  return `${bnDayMonth(dateKey)} ${bnDigits(dateKey.slice(0, 4))}`;
+}
+
+/** "2026-12-31" -> "বৃহস্পতিবার". */
+export function bnWeekday(dateKey: string): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  return BN_WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
+const dhakaHM = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Dhaka",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Time of a saved moment in Dhaka, in everyday Bengali: "বিকাল ৩:০৫". */
+export function bnTime(iso: string): string {
+  const [h, m] = dhakaHM.format(new Date(iso)).split(":").map(Number);
+  const part = h >= 4 && h < 12 ? "সকাল" : h >= 12 && h < 15 ? "দুপুর" : h >= 15 && h < 18 ? "বিকাল" : h >= 18 && h < 20 ? "সন্ধ্যা" : "রাত";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${part} ${bnDigits(h12)}:${bnDigits(String(m).padStart(2, "0"))}`;
+}

@@ -4,9 +4,12 @@
 import { bengaliError, PHOTO_BUCKET, supabase } from "./supabase";
 import type {
   Customer,
+  DayNumbers,
+  DayPayment,
   DueRow,
   PaymentRecord,
   Product,
+  SaleKind,
   SaleRecord,
   StockMovement,
   Summary,
@@ -386,13 +389,16 @@ interface SaleRow {
   total: string | number;
   discount: string | number;
   paid: string | number;
+  paid_at_sale: string | number;
   due: string | number;
   returned_total: string | number;
   refunded: string | number;
   status: "active" | "cancelled";
   cancel_reason: string | null;
-  kind: "sale" | "opening";
+  kind: SaleKind;
   note: string | null;
+  quick_cost: string | number | null;
+  created_at: string;
   customers: { name: string; phone: string | null } | null;
   sale_lines: {
     id: string;
@@ -406,15 +412,16 @@ interface SaleRow {
   }[];
 }
 
-export function listSales(limit = 40, customerId?: string, offset = 0): Promise<SaleRecord[]> {
+export function listSales(limit = 40, customerId?: string, offset = 0, onDate?: string): Promise<SaleRecord[]> {
   return safe(async () => {
     let q = client()
       .from("sales")
       .select(
-        "id,occurred_on,total,discount,paid,due,returned_total,refunded,status,cancel_reason,kind,note," +
+        "id,occurred_on,total,discount,paid,paid_at_sale,due,returned_total,refunded,status,cancel_reason,kind,note,quick_cost,created_at," +
           "customers(name,phone),sale_lines(id,line_no,product_id,product_name,qty,unit_price,discount,returned_qty)",
       );
     if (customerId) q = q.eq("customer_id", customerId);
+    if (onDate) q = q.eq("occurred_on", onDate);
     const rows = check(
       await q
         .order("occurred_on", { ascending: false })
@@ -430,6 +437,7 @@ export function listSales(limit = 40, customerId?: string, offset = 0): Promise<
       total: toPoisha(r.total),
       discount: toPoisha(r.discount),
       paid: toPoisha(r.paid),
+      paidAtSale: toPoisha(r.paid_at_sale),
       due: toPoisha(r.due),
       returnedTotal: toPoisha(r.returned_total),
       refunded: toPoisha(r.refunded),
@@ -437,6 +445,8 @@ export function listSales(limit = 40, customerId?: string, offset = 0): Promise<
       cancelReason: r.cancel_reason,
       kind: r.kind,
       note: r.note,
+      quickCost: r.quick_cost === null ? null : toPoisha(r.quick_cost),
+      createdAt: r.created_at,
       lines: [...r.sale_lines]
         .sort((a, b) => a.line_no - b.line_no)
         .map((l) => ({
@@ -448,6 +458,94 @@ export function listSales(limit = 40, customerId?: string, offset = 0): Promise<
           discount: toPoisha(l.discount),
           returnedQty: Number(l.returned_qty),
         })),
+    }));
+  });
+}
+
+/** Every bill of one Dhaka date (sales, quick sales, old-book dues), newest first. */
+export async function listSalesOn(dateKey: string): Promise<SaleRecord[]> {
+  const all: SaleRecord[] = [];
+  const page = 500;
+  for (let offset = 0; offset < 20_000; offset += page) {
+    const part = await listSales(page, undefined, offset, dateKey);
+    all.push(...part);
+    if (part.length < page) break;
+  }
+  return all;
+}
+
+/** Quick sale: only the total amount, no products (stock does not change). Date = today in Dhaka. */
+export function recordQuickSale(a: {
+  requestId: string;
+  customerId: string | null;
+  amount: number; // poisha
+  paid: number; // poisha
+  cost: number | null; // poisha, or null if not known
+  note: string;
+}): Promise<void> {
+  return safe(async () => {
+    check(
+      await client().rpc("record_quick_sale", {
+        p_request_id: a.requestId,
+        p_customer_id: a.customerId,
+        p_amount: toTaka(a.amount),
+        p_paid: toTaka(a.paid),
+        p_cost: a.cost === null ? null : toTaka(a.cost),
+        p_note: a.note,
+      }),
+    );
+  });
+}
+
+/** Sales numbers for every day from `from` to `to` (Dhaka dates, at most 400 days). */
+export function periodSummary(from: string, to: string): Promise<DayNumbers[]> {
+  return safe(async () => {
+    const rows = check(await client().rpc("period_summary", { p_from: from, p_to: to })) as {
+      day: string;
+      sales: string | number;
+      profit: string | number;
+      cash_received: string | number;
+      cash_at_sale: string | number;
+      baki_given: string | number;
+      collected: string | number;
+      refunded: string | number;
+      returns_value: string | number;
+      bills: number;
+      no_cost_sales: string | number;
+    }[];
+    return rows.map((r) => ({
+      day: r.day,
+      sales: toPoisha(r.sales),
+      profit: toPoisha(r.profit),
+      cashReceived: toPoisha(r.cash_received),
+      cashAtSale: toPoisha(r.cash_at_sale),
+      bakiGiven: toPoisha(r.baki_given),
+      collected: toPoisha(r.collected),
+      refunded: toPoisha(r.refunded),
+      returnsValue: toPoisha(r.returns_value),
+      bills: Number(r.bills),
+      noCostSales: toPoisha(r.no_cost_sales),
+    }));
+  });
+}
+
+/** Baki collected on one Dhaka date, with customer names. */
+export function listPaymentsOn(dateKey: string): Promise<DayPayment[]> {
+  return safe(async () => {
+    const rows = check(
+      await client()
+        .from("payments")
+        .select("id,amount,note,created_at,customers(name)")
+        .eq("occurred_on", dateKey)
+        .order("created_at", { ascending: true })
+        .limit(2000),
+    ) as unknown as { id: string; amount: string | number; note: string | null; created_at: string; customers: { name: string } | null }[];
+    return rows.map((r) => ({
+      id: r.id,
+      amount: toPoisha(r.amount),
+      customerName: r.customers?.name ?? "",
+      note: r.note,
+      createdAt: r.created_at,
     }));
   });
 }

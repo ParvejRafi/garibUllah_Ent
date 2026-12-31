@@ -121,3 +121,17 @@ export const ShopIcon =({ className }: P) => (
     <path d="M10 20v-4.5h4V20" />
   </svg>
 );
+export const CalcIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+    <path d="M8 6.5h8v3H8z" />
+    <path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01" strokeWidth={2.6} />
+  </svg>
+);
+export const PrintIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M7 8V3.5h10V8" />
+    <rect x="3.5" y="8" width="17" height="8.5" rx="2" />
+    <path d="M7 14h10v6.5H7z" />
+  </svg>
+);

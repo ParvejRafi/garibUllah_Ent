@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ShopProvider, useShop } from "@/lib/store";
 import { LoginScreen, SetupScreen } from "./AuthScreens";
+import { Calculator } from "./Calculator";
 
 import { SHOP_NAME, SHOP_TAGLINE } from "@/lib/brand";
-import { BookIcon, BoxIcon, CartIcon, ChartIcon, GearIcon, HomeIcon, ShopIcon } from "./Icons";
+import { BookIcon, BoxIcon, CalcIcon, CartIcon, ChartIcon, GearIcon, HomeIcon, ShopIcon } from "./Icons";
 
 const tabs = [
   { href: "/", label: "হোম", icon: HomeIcon },
@@ -29,6 +30,7 @@ function subscribeOnline(cb: () => void) {
 function Inner({ children }: { children: React.ReactNode }) {
   const path = usePathname() ?? "/";
   const { phase } = useShop();
+  const [calcOpen, setCalcOpen] = useState(false);
   const online = useSyncExternalStore(
     subscribeOnline,
     () => navigator.onLine,
@@ -38,9 +40,9 @@ function Inner({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col bg-[var(--background)] sm:shadow-xl">
+    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col bg-[var(--background)] sm:shadow-xl print:max-w-none print:bg-white print:shadow-none">
       {phase === "ready" && (
-        <header className="sticky top-0 z-30 bg-gradient-to-r from-blue-900 to-blue-700 text-white shadow-md">
+        <header className="sticky top-0 z-30 bg-gradient-to-r from-blue-900 to-blue-700 text-white shadow-md print:hidden">
           <div className="flex items-center gap-3 px-4 py-3">
             <Link href="/" className="flex min-w-0 flex-1 items-center gap-3" aria-label="হোম">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
@@ -51,6 +53,13 @@ function Inner({ children }: { children: React.ReactNode }) {
                 <span className="block truncate text-xs text-blue-100">{SHOP_TAGLINE}</span>
               </span>
             </Link>
+            <button
+              onClick={() => setCalcOpen(true)}
+              aria-label="ক্যালকুলেটর"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
+            >
+              <CalcIcon className="h-5 w-5" />
+            </button>
             <Link
               href="/settings"
               aria-label="সেটিংস"
@@ -71,7 +80,7 @@ function Inner({ children }: { children: React.ReactNode }) {
           ইন্টারনেট নেই। এখন কিছু সেভ হবে না। ইন্টারনেট এলে আবার চেষ্টা করুন।
         </div>
       )}
-      <main className="flex-1 px-4 pb-28 pt-4">
+      <main className="flex-1 px-4 pb-28 pt-4 print:p-0">
         {phase === "loading" && <p className="py-20 text-center text-gray-500">লোড হচ্ছে...</p>}
         {phase === "login" && <LoginScreen />}
         {phase === "setup" && <SetupScreen />}
@@ -82,7 +91,7 @@ function Inner({ children }: { children: React.ReactNode }) {
         )}
       </main>
       {phase === "ready" && (
-        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <nav className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
           <ul className="mx-auto flex max-w-2xl px-1">
             {tabs.map((t) => {
               const on = isActive(t.href);
@@ -105,6 +114,7 @@ function Inner({ children }: { children: React.ReactNode }) {
           </ul>
         </nav>
       )}
+      {calcOpen && <Calculator onClose={() => setCalcOpen(false)} />}
     </div>
   );
 }

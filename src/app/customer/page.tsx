@@ -101,7 +101,7 @@ function Customer() {
   const totalDue = due?.totalDue ?? 0;
   const lastBuyOn =
     (sales ?? [])
-      .filter((s) => s.kind === "sale" && s.status === "active")
+      .filter((s) => s.kind !== "opening" && s.status === "active")
       .reduce<string | null>((max, s) => (max === null || s.occurredOn > max ? s.occurredOn : max), null);
   const defaultText = customer
     ? reminderText({ shopName, ownerName: OWNER_NAME, customerName: customer.name, due: totalDue, lastBuyOn })
@@ -203,12 +203,12 @@ function Customer() {
               <div className="flex justify-between">
                 <span>
                   <span className="block font-medium">
-                    {e.sale.kind === "opening" ? "📒 পুরোনো খাতার বাকি" : "🛒 বিক্রি"}
+                    {e.sale.kind === "opening" ? "📒 পুরোনো খাতার বাকি" : e.sale.kind === "quick" ? "⚡ বিক্রি" : "🛒 বিক্রি"}
                     {e.sale.status === "cancelled" && <span className="text-red-600"> (বাতিল)</span>}
                   </span>
                   <span className="text-sm text-gray-600">
                     {toBn(e.date)}
-                    {e.sale.kind === "opening"
+                    {e.sale.kind !== "sale"
                       ? e.sale.note && ` · ${e.sale.note}`
                       : ` · ${e.sale.lines.map((l) => `${l.name} ×${formatNum(l.qty)}`).join(", ")}`}
                   </span>

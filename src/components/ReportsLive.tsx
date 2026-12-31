@@ -3,17 +3,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatNum, formatTaka, toBn } from "@/lib/bn";
 import { addDays } from "@/lib/dates";
+import { rangeFor, type Preset } from "@/lib/report";
 import * as db from "@/lib/db";
 import type { ProductReportRow, RunningOutRow, SlowRow } from "@/lib/db";
 import { exportTable, type Cell } from "@/lib/sheet";
 import { useShop } from "@/lib/store";
 import { bengaliError } from "@/lib/supabase";
+import { SalesOverview } from "./SalesOverview";
 
-type Tab = "best" | "profit" | "slow" | "soon" | "export";
-type Preset = "today" | "7" | "30" | "month" | "custom";
+type Tab = "overview" | "best" | "profit" | "slow" | "soon" | "export";
 type Metric = "qty" | "amount" | "profit";
 
 const tabs: [Tab, string][] = [
+  ["overview", "হিসাব ও গ্রাফ"],
   ["best", "বেস্ট সেলার"],
   ["profit", "পণ্যের লাভ"],
   ["slow", "ধীরে বিক্রি"],
@@ -33,12 +35,12 @@ function Err({ text }: { text: string }) {
 
 export function ReportsLive() {
   const { today } = useShop();
-  const [tab, setTab] = useState<Tab>("best");
+  const [tab, setTab] = useState<Tab>("overview");
 
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-bold">রিপোর্ট</h1>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <h1 className="text-2xl font-bold print:hidden">রিপোর্ট</h1>
+      <div className="flex gap-2 overflow-x-auto pb-1 print:hidden">
         {tabs.map(([t, label]) => (
           <button
             key={t}
@@ -49,6 +51,7 @@ export function ReportsLive() {
           </button>
         ))}
       </div>
+      {tab === "overview" && <SalesOverview />}
       {(tab === "best" || tab === "profit") && <SalesReport today={today} mode={tab} />}
       {tab === "slow" && <SlowReport today={today} />}
       {tab === "soon" && <SoonReport today={today} />}
@@ -58,14 +61,6 @@ export function ReportsLive() {
 }
 
 // ------------------------------------------------------------ best sellers / profit
-
-function rangeFor(preset: Preset, today: string, from: string, to: string): [string, string] {
-  if (preset === "today") return [today, today];
-  if (preset === "7") return [addDays(today, -6), today];
-  if (preset === "30") return [addDays(today, -29), today];
-  if (preset === "month") return [today.slice(0, 8) + "01", today];
-  return [from, to];
-}
 
 function SalesReport({ today, mode }: { today: string; mode: "best" | "profit" }) {
   const [preset, setPreset] = useState<Preset>("30");
@@ -403,9 +398,9 @@ function ExportTab() {
           headers: ["তারিখ", "ধরন", "গ্রাহক", "পণ্য", "মোট", "ছাড়", "পাওয়া গেছে", "বাকি", "ফেরত", "অবস্থা"],
           rows: all.map((s) => [
             s.occurredOn,
-            s.kind === "opening" ? "পুরোনো খাতার বাকি" : "বিক্রি",
+            s.kind === "opening" ? "পুরোনো খাতার বাকি" : s.kind === "quick" ? "দ্রুত বিক্রি (শুধু টাকা)" : "বিক্রি",
             s.customerName ?? "",
-            s.kind === "opening" ? s.note ?? "" : s.lines.map((l) => `${l.name} x${l.qty}`).join("; "),
+            s.kind !== "sale" ? s.note ?? "" : s.lines.map((l) => `${l.name} x${l.qty}`).join("; "),
             tk(s.total),
             tk(s.discount),
             tk(s.paid),

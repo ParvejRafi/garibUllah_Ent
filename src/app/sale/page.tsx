@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
+import { Calculator } from "@/components/Calculator";
+import { CustomerPicker } from "@/components/CustomerPicker";
+import { CalcIcon } from "@/components/Icons";
+import { QuickSale } from "@/components/QuickSale";
 import { formatNum, formatTaka, parseTakaToPoisha, toBn } from "@/lib/bn";
 import { byPopularity } from "@/lib/stats";
 import { useShop } from "@/lib/store";
@@ -16,8 +20,67 @@ interface CartLine {
 const inputCls =
   "w-full rounded-xl border-2 border-blue-200 bg-white px-3 py-3 text-xl focus:border-blue-600 focus:outline-none";
 
+type SaleWay = "products" | "quick";
+const WAY_KEY = "sale-way";
+
 export default function SalePage() {
-  const { state, sell, addCustomer, photoUrls, popularity, mode: shopMode } = useShop();
+  const { mode: shopMode } = useShop();
+  const [way, setWay] = useState<SaleWay>("products");
+
+  useEffect(() => {
+    // Remember the last way of selling on this phone (a convenience only).
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem(WAY_KEY) === "quick") setWay("quick");
+    } catch {
+      /* storage blocked: start with products */
+    }
+  }, []);
+
+  function choose(w: SaleWay) {
+    setWay(w);
+    try {
+      localStorage.setItem(WAY_KEY, w);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  if (shopMode === "demo") return <ProductSale />;
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-200 p-1">
+        {(
+          [
+            ["products", "📦 পণ্য বেছে বিক্রি"],
+            ["quick", "⚡ শুধু মোট টাকা"],
+          ] as [SaleWay, string][]
+        ).map(([w, label]) => (
+          <button
+            key={w}
+            onClick={() => choose(w)}
+            aria-pressed={way === w}
+            className={`h-12 rounded-xl text-base font-bold ${way === w ? "bg-white text-blue-800 shadow" : "text-slate-600"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {/* Both stay mounted so a half-made cart is not lost when switching. */}
+      <div hidden={way !== "products"}>
+        <ProductSale />
+      </div>
+      <div hidden={way !== "quick"}>
+        <QuickSale />
+      </div>
+    </div>
+  );
+}
+
+function ProductSale() {
+  const { state, sell, photoUrls, popularity, mode: shopMode } = useShop();
+  const [calcOpen, setCalcOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState("");
   const [unknownCode, setUnknownCode] = useState("");
@@ -28,9 +91,6 @@ export default function SalePage() {
   const [mode, setMode] = useState<PayMode>("cash");
   const [paidText, setPaidText] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
-  const [newName, setNewName] = useState("");
-  const [newPhone, setNewPhone] = useState("");
-  const [showNew, setShowNew] = useState(false);
   const [error, setError] = useState("");
   const [doneTotal, setDoneTotal] = useState(0);
   const [doneDue, setDoneDue] = useState(0);
@@ -113,22 +173,6 @@ export default function SalePage() {
       setCart(rest);
       if (Object.keys(rest).length === 0) setStep("pick");
     } else setCart({ ...cart, [productId]: { ...line, qty: next } });
-  }
-
-  async function saveNewCustomer() {
-    if (!newName.trim()) return setError("গ্রাহকের নাম লিখুন।");
-    const phone = newPhone.replace(/\s/g, "");
-    if (phone && !/^[0-9০-৯+]{6,15}$/.test(phone)) return setError("ফোন নম্বর ঠিক নেই।");
-    try {
-      const c = await addCustomer(newName.trim(), phone);
-      setCustomerId(c.id);
-      setShowNew(false);
-      setNewName("");
-      setNewPhone("");
-      setError("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "গ্রাহক সেভ হয়নি।");
-    }
   }
 
   async function submit() {
@@ -244,10 +288,20 @@ export default function SalePage() {
           />
         </label>
 
-        <div className="rounded-2xl bg-blue-600 p-4 text-white">
-          <div>মোট দাম</div>
-          <div className="text-4xl font-bold">{formatTaka(total)}</div>
+        <div className="flex items-center justify-between rounded-2xl bg-blue-600 p-4 text-white">
+          <div>
+            <div>মোট দাম</div>
+            <div className="text-4xl font-bold">{formatTaka(total)}</div>
+          </div>
+          <button
+            onClick={() => setCalcOpen(true)}
+            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20"
+            aria-label="ক্যালকুলেটর"
+          >
+            <CalcIcon className="h-7 w-7" />
+          </button>
         </div>
+        {calcOpen && <Calculator onClose={() => setCalcOpen(false)} />}
 
         <div className="grid grid-cols-3 gap-2">
           {(
@@ -285,42 +339,7 @@ export default function SalePage() {
         {due > 0 && (
           <section className="space-y-3 rounded-2xl bg-orange-50 p-3">
             <div className="text-lg font-bold text-orange-800">বাকি থাকবে {formatTaka(due)}</div>
-            <select
-              value={customerId ?? ""}
-              onChange={(e) => setCustomerId(e.target.value || null)}
-              className={inputCls}
-            >
-              <option value="">গ্রাহক বেছে নিন</option>
-              {state.customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} {c.phone && `(${toBn(c.phone)})`}
-                </option>
-              ))}
-            </select>
-            {!showNew ? (
-              <button onClick={() => setShowNew(true)} className="h-12 w-full rounded-xl bg-white font-bold text-blue-700">
-                + নতুন গ্রাহক
-              </button>
-            ) : (
-              <div className="space-y-2">
-                <input
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  className={inputCls}
-                  placeholder="গ্রাহকের নাম"
-                />
-                <input
-                  inputMode="tel"
-                  value={newPhone}
-                  onChange={(e) => setNewPhone(e.target.value)}
-                  className={inputCls}
-                  placeholder="ফোন নম্বর"
-                />
-                <button onClick={saveNewCustomer} className="h-12 w-full rounded-xl bg-blue-600 font-bold text-white">
-                  গ্রাহক সেভ করুন
-                </button>
-              </div>
-            )}
+            <CustomerPicker customerId={customerId} onChange={setCustomerId} onError={setError} />
           </section>
         )}
 
@@ -343,7 +362,7 @@ export default function SalePage() {
 
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-bold">বিক্রি</h1>
+      {shopMode === "demo" && <h1 className="text-2xl font-bold">বিক্রি</h1>}
       <div className="flex gap-2">
         <input
           value={query}

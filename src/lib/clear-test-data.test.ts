@@ -43,7 +43,7 @@ beforeAll(async () => {
   `);
   for (const f of [
     "0001_stage2_core.sql", "0003_stage3_sales.sql", "0004_stage4_baki.sql",
-    "0005_stage5_reports.sql", "0006_safe_delete.sql", "0007_delete_customer_anyway.sql",
+    "0005_stage5_reports.sql", "0006_safe_delete.sql", "0007_delete_customer_anyway.sql", "0008_quick_sale_reports.sql",
   ]) {
     await db.exec(readFileSync(join(__dirname, "../../supabase/migrations", f), "utf8"));
   }
@@ -62,6 +62,7 @@ beforeAll(async () => {
     const line = (await db.query<{ id: string }>("select id from public.sale_lines where sale_id=$1", [sale])).rows[0].id;
     await db.query("select public.record_return($1,$2,$3,$4::jsonb,null)", [rid(), sale, TODAY, JSON.stringify([{ sale_line_id: line, qty: 1 }])]);
     await db.query("select public.record_opening_due($1,$2,500,$3,null)", [rid(), c, TODAY]);
+    await db.query("select public.record_quick_sale($1,$2,700,200,null,null)", [rid(), c]);
   });
 });
 

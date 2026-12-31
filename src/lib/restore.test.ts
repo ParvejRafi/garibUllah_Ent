@@ -21,6 +21,7 @@ const MIGRATIONS = [
   "0005_stage5_reports.sql",
   "0006_safe_delete.sql",
   "0007_delete_customer_anyway.sql",
+  "0008_quick_sale_reports.sql",
 ];
 
 async function freshDb(users: string[]): Promise<PGlite> {
@@ -81,6 +82,8 @@ beforeAll(async () => {
     const line = (await source.query<{ id: string }>("select id from public.sale_lines where sale_id=$1 limit 1", [sale])).rows[0].id;
     await source.query("select public.record_return($1,$2,$3,$4::jsonb,null)", [rid(), sale, TODAY, JSON.stringify([{ sale_line_id: line, qty: 1 }])]);
     await source.query("select public.record_opening_due($1,$2,700,$3,'পুরোনো খাতা')", [rid(), c, TODAY]);
+    await source.query("select public.record_quick_sale($1,$2,1000,400,800,'তাড়াতাড়ি বিক্রি')", [rid(), c]);
+    await source.query("select public.record_quick_sale($1,null,300,300,null,null)", [rid()]);
   });
 
   // Same options as .github/workflows/backup.yml
@@ -133,6 +136,7 @@ describe("backup and restore", () => {
     const q = (db: PGlite, user: string) =>
       as(db, user, async () => ({
         day: (await db.query("select * from public.day_summary($1)", [TODAY])).rows,
+        period: (await db.query("select * from public.period_summary($1,$1)", [TODAY])).rows,
         baki: (await db.query("select public.total_baki()::text as t")).rows,
         dues: (await db.query("select customer_id, total_due::text from public.customer_dues($1)", [TODAY])).rows,
         report: (await db.query("select name, qty_sold::text, profit::text from public.product_report($1,$2) order by name", [TODAY, TODAY])).rows,

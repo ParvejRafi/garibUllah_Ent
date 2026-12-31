@@ -2,7 +2,8 @@
 // (The real payment allocation happens in the database; allocateToOldest is
 // used only to show the owner a preview before saving.)
 
-import { formatTaka, normalizeDigits, toBn } from "./bn";
+import { formatTaka, normalizeDigits } from "./bn";
+import { bnDayMonth } from "./dates";
 
 export type BucketKey = "0-7" | "8-30" | "31-60" | "60+";
 
@@ -58,17 +59,6 @@ export function normalizeBdPhone(raw: string | null | undefined): string | null 
   if (/^01\d{9}$/.test(s)) return "88" + s;
   if (/^1\d{9}$/.test(s)) return "880" + s;
   return null;
-}
-
-const BN_MONTHS = [
-  "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
-  "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর",
-];
-
-/** "2026-12-05" -> "৫ ডিসেম্বর". */
-export function bnDayMonth(dateKey: string): string {
-  const [, m, d] = dateKey.split("-").map(Number);
-  return `${toBn(d)} ${BN_MONTHS[m - 1]}`;
 }
 
 /**

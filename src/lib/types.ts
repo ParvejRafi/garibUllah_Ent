@@ -45,14 +45,44 @@ export interface SaleRecord {
   total: number; // poisha
   discount: number;
   paid: number;
+  paidAtSale: number; // cash taken at the counter
   due: number;
   returnedTotal: number;
   refunded: number;
   status: "active" | "cancelled";
   cancelReason: string | null;
-  kind: "sale" | "opening"; // opening = old baki from the paper book
+  kind: SaleKind;
   note: string | null;
+  quickCost: number | null; // quick sale only: buying cost if it was typed (poisha)
+  createdAt: string; // ISO time the sale was saved
   lines: SaleRecordLine[];
+}
+
+/** sale = products chosen; quick = only the total typed (no stock change); opening = old baki from the paper book. */
+export type SaleKind = "sale" | "opening" | "quick";
+
+/** One Dhaka day of sales numbers (poisha). Profit is gross profit, before rent and salaries. */
+export interface DayNumbers {
+  day: string;
+  sales: number;
+  profit: number;
+  cashReceived: number; // cash at sale + baki collected - refunds
+  cashAtSale: number;
+  bakiGiven: number;
+  collected: number;
+  refunded: number;
+  returnsValue: number;
+  bills: number;
+  noCostSales: number; // quick sales with no buying cost: their profit is unknown
+}
+
+/** A baki collection, with the customer's name (for the day report). */
+export interface DayPayment {
+  id: string;
+  amount: number; // poisha
+  customerName: string;
+  note: string | null;
+  createdAt: string;
 }
 
 /** One row of the live baki khata (a customer who owes, or has paid before). */

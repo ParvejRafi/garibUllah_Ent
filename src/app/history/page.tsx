@@ -72,7 +72,9 @@ function History() {
                 <span className="text-sm text-gray-500">
                   {s.kind === "opening"
                     ? "পুরোনো খাতার বাকি"
-                    : s.lines.map((l) => `${l.name} ×${formatNum(l.qty)}`).join(", ")}
+                    : s.kind === "quick"
+                      ? `⚡ দ্রুত বিক্রি${s.note ? ` · ${s.note}` : ""}`
+                      : s.lines.map((l) => `${l.name} ×${formatNum(l.qty)}`).join(", ")}
                 </span>
               </span>
               <span className="text-right">
@@ -153,6 +155,12 @@ function SaleDetail({ sale, onChanged }: { sale: SaleRecord; onChanged: (message
 
   return (
     <div className="mt-3 space-y-3 border-t pt-3">
+      {sale.kind === "quick" && (
+        <p className="text-sm text-gray-600">
+          ⚡ শুধু মোট টাকা দিয়ে বিক্রি (স্টক কমেনি)।
+          {sale.quickCost !== null ? ` কেনা দাম ${formatTaka(sale.quickCost)}।` : " কেনা দাম লেখা হয়নি।"}
+        </p>
+      )}
       <ul className="space-y-1">
         {sale.lines.map((l) => (
           <li key={l.id} className="flex justify-between">
