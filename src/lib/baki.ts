@@ -60,15 +60,42 @@ export function normalizeBdPhone(raw: string | null | undefined): string | null 
   return null;
 }
 
-/** A polite Bengali reminder. The owner reads and edits it before sending. */
-export function reminderText(shopName: string, customerName: string, due: number, days: number | null): string {
-  const shop = shopName ? `${shopName}-এ` : "দোকানে";
-  const age = days !== null && days > 0 ? ` (${toBn(days)} দিন ধরে)` : "";
-  return (
-    `আসসালামু আলাইকুম ${customerName}, আশা করি ভালো আছেন। ` +
-    `${shop} আপনার ${formatTaka(due)} বাকি আছে${age}। ` +
-    `সুবিধামতো সময়ে পরিশোধ করলে খুব উপকৃত হব। ধন্যবাদ।`
-  );
+const BN_MONTHS = [
+  "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+  "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর",
+];
+
+/** "2026-12-05" -> "৫ ডিসেম্বর". */
+export function bnDayMonth(dateKey: string): string {
+  const [, m, d] = dateKey.split("-").map(Number);
+  return `${toBn(d)} ${BN_MONTHS[m - 1]}`;
+}
+
+/**
+ * A polite Bengali reminder, signed by the owner. The owner reads and edits it
+ * before sending. lastBuyOn = date of the customer's latest purchase (or null).
+ */
+export function reminderText(opts: {
+  shopName: string;
+  ownerName: string;
+  customerName: string;
+  due: number;
+  lastBuyOn: string | null;
+}): string {
+  const { shopName, ownerName, customerName, due, lastBuyOn } = opts;
+  const last = lastBuyOn ? ` (শেষ কেনা: ${bnDayMonth(lastBuyOn)})` : "";
+  return [
+    `আসসালামু আলাইকুম, ${customerName} সাহেব।`,
+    "আশা করি পরিবারসহ ভালো আছেন।",
+    "",
+    `${shopName} থেকে বিনীতভাবে মনে করিয়ে দিচ্ছি, আপনার হিসাবে ${formatTaka(due)} বাকি আছে${last}।`,
+    "",
+    "আপনার সুবিধামতো সময়ে পরিশোধ করলে কৃতজ্ঞ থাকব। কোনো প্রশ্ন থাকলে জানাবেন।",
+    "",
+    "আমাদের সাথে থাকার জন্য ধন্যবাদ।",
+    `— ${ownerName}`,
+    shopName,
+  ].join("\n");
 }
 
 export function whatsappUrl(phone: string | null | undefined, text: string): string | null {

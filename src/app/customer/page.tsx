@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { SHOP_NAME } from "@/lib/brand";
+import { OWNER_NAME, SHOP_NAME } from "@/lib/brand";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ComingSoon } from "@/components/ComingSoon";
@@ -99,7 +99,13 @@ function Customer() {
 
   const phone = customer?.phone ?? "";
   const totalDue = due?.totalDue ?? 0;
-  const defaultText = customer ? reminderText(shopName, customer.name, totalDue, due?.daysUnpaid ?? null) : "";
+  const lastBuyOn =
+    (sales ?? [])
+      .filter((s) => s.kind === "sale" && s.status === "active")
+      .reduce<string | null>((max, s) => (max === null || s.occurredOn > max ? s.occurredOn : max), null);
+  const defaultText = customer
+    ? reminderText({ shopName, ownerName: OWNER_NAME, customerName: customer.name, due: totalDue, lastBuyOn })
+    : "";
   const text = messageText ?? defaultText;
   const wa = whatsappUrl(phone, text);
   const call = callUrl(phone);
@@ -155,7 +161,7 @@ function Customer() {
           <textarea
             value={messageText}
             onChange={(e) => setMessageText(e.target.value)}
-            rows={5}
+            rows={12}
             className="w-full rounded-xl border-2 border-green-200 bg-white p-3 text-lg"
           />
           <a

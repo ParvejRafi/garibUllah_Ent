@@ -63,11 +63,22 @@ describe("phone, call and WhatsApp", () => {
     expect(whatsappUrl("01711000001", "হ্যালো")).toBe(`https://wa.me/8801711000001?text=${encodeURIComponent("হ্যালো")}`);
     expect(whatsappUrl("abc", "x")).toBeNull();
   });
-  it("reminder is polite Bengali with the amount and days", () => {
-    const t = reminderText("গরীবউল্লাহ ইলেকট্রনিক্স", "রহিম", tk(2400), 12);
-    expect(t).toContain("রহিম");
-    expect(t).toContain("৳২,৪০০");
-    expect(t).toContain("১২ দিন");
+  it("reminder is polite Bengali with the amount, last purchase date and owner signature", () => {
+    const t = reminderText({
+      shopName: "গরিব উল্লাহ এন্টারপ্রাইজ",
+      ownerName: "ফয়েজ আহমেদ",
+      customerName: "করিম",
+      due: tk(5000),
+      lastBuyOn: "2026-12-05",
+    });
+    expect(t).toContain("আসসালামু আলাইকুম, করিম সাহেব।");
+    expect(t).toContain("৳৫,০০০ বাকি আছে (শেষ কেনা: ৫ ডিসেম্বর)।");
+    expect(t).toContain("— ফয়েজ আহমেদ\nগরিব উল্লাহ এন্টারপ্রাইজ");
     expect(t).toContain("ধন্যবাদ");
+  });
+  it("leaves out the last-purchase date for old-book baki only", () => {
+    const t = reminderText({ shopName: "দোকান", ownerName: "মালিক", customerName: "রহিম", due: tk(2400), lastBuyOn: null });
+    expect(t).toContain("৳২,৪০০ বাকি আছে।");
+    expect(t).not.toContain("শেষ কেনা");
   });
 });
