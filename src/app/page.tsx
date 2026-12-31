@@ -10,6 +10,7 @@ import {
   PrintIcon,
   SellIcon,
   TruckIcon,
+  DealerIcon,
 } from "@/components/Icons";
 import { formatNum, formatTaka, toBn } from "@/lib/bn";
 import { isLow, isOut, stockValue } from "@/lib/stats";
@@ -47,9 +48,9 @@ function Action({ href, label, Icon, cls }: { href: string; label: string; Icon:
   return (
     <Link
       href={href}
-      className="flex flex-col items-center gap-2 rounded-2xl bg-white p-3 text-center text-sm font-bold text-slate-700 shadow-sm active:scale-95"
+      className="flex flex-col items-center gap-1.5 rounded-2xl bg-white px-1 py-3 text-center text-[13px] font-bold leading-tight text-slate-700 shadow-sm active:scale-95"
     >
-      <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white ${cls}`}>
+      <span className={`flex h-11 w-11 items-center justify-center rounded-2xl text-white ${cls}`}>
         <Icon className="h-6 w-6" />
       </span>
       {label}
@@ -91,9 +92,10 @@ export default function HomePage() {
 
       <section>
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-500">দ্রুত কাজ</h2>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-5 gap-1.5">
           <Action href="/sale" label="বিক্রি" Icon={SellIcon} cls="bg-emerald-600" />
           <Action href="/stock-in" label="মাল কেনা" Icon={TruckIcon} cls="bg-sky-600" />
+          <Action href="/dealers" label="ডিলার" Icon={DealerIcon} cls="bg-orange-500" />
           <Action href="/products" label="পণ্য" Icon={ParcelIcon} cls="bg-violet-600" />
           <Action href="/baki" label="বাকির খাতা" Icon={LedgerIcon} cls="bg-rose-500" />
         </div>
@@ -115,17 +117,6 @@ export default function HomePage() {
         <span className="flex-1">
           <span className="block font-bold">আজকের পুরো হিসাব</span>
           <span className="block text-sm text-slate-500">বিক্রি, বাকি, আদায় · প্রিন্ট / PDF</span>
-        </span>
-        <ChevronIcon className="h-5 w-5 text-slate-400" />
-      </Link>
-
-      <Link href="/dealers" className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
-          <TruckIcon className="h-5 w-5" />
-        </span>
-        <span className="flex-1">
-          <span className="block font-bold">ডিলারের খাতা</span>
-          <span className="block text-sm text-slate-500">কে কী মাল দিল, কত টাকা দিলাম, কত দেনা</span>
         </span>
         <ChevronIcon className="h-5 w-5 text-slate-400" />
       </Link>

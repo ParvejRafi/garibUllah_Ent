@@ -113,6 +113,17 @@ export const LedgerIcon = ({ className }: P) => (
   </svg>
 );
 
+// Dealer: a person with the box of goods they bring.
+export const DealerIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="8.5" cy="7" r="3" />
+    <path d="M2.5 20v-1a5.5 5.5 0 0 1 9-4.2" />
+    <path d="M13.5 12.5h7.5V20h-7.5z" />
+    <path d="M13.5 15.3h7.5" />
+    <path d="M17.25 12.5v2.8" />
+  </svg>
+);
+
 export const ShopIcon =({ className }: P) => (
   <svg {...base} className={className}>
     <path d="M4 9.5 5.5 4h13L20 9.5" />
