@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { SHOP_NAME, SHOP_TAGLINE } from "@/lib/brand";
 import { useShop } from "@/lib/store";
@@ -28,6 +29,9 @@ export function LoginScreen() {
 
   return (
     <form onSubmit={submit} className="space-y-4 py-8">
+      <Link href="/" className="text-lg text-blue-700">
+        ← দোকানের ওয়েবসাইট
+      </Link>
       <div className="rounded-3xl bg-gradient-to-br from-blue-900 to-blue-600 px-4 py-8 text-center text-white shadow-lg">
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15">
           <ShopIcon className="h-9 w-9" />

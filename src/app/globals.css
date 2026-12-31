@@ -75,3 +75,40 @@ button:focus-visible {
     animation: none;
   }
 }
+
+/* ---- Public shop website: signboard bulbs ---- */
+.sf-bulb {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #ffd27a;
+  box-shadow: 0 0 8px 2px rgba(255, 182, 39, 0.7);
+  animation: sf-on 0.9s ease-out both;
+}
+
+.sf-glow {
+  text-shadow: 0 0 18px rgba(255, 182, 39, 0.55), 0 0 2px rgba(255, 210, 122, 0.9);
+}
+
+/* The bulbs switch on one after another once, when the page opens. */
+@keyframes sf-on {
+  0% {
+    opacity: 0.15;
+    box-shadow: none;
+  }
+  55% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-bulb {
+    animation: none;
+  }
+}

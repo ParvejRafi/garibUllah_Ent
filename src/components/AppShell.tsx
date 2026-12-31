@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 import { ShopProvider, useShop } from "@/lib/store";
 import { LoginScreen, SetupScreen } from "./AuthScreens";
 import { Calculator } from "./Calculator";
+import { ShopFront } from "./ShopFront";
 
 import { SHOP_NAME, SHOP_TAGLINE } from "@/lib/brand";
 import { BookIcon, BoxIcon, CalcIcon, CartIcon, ChartIcon, GearIcon, HomeIcon, ShopIcon } from "./Icons";
@@ -36,6 +37,11 @@ function Inner({ children }: { children: React.ReactNode }) {
     () => navigator.onLine,
     () => true,
   );
+
+  // The public shop website has no app menu. Visitors at "/" who are not
+  // logged in see the shop website; its "লগইন" button opens the login form.
+  if (path.startsWith("/shop")) return <>{children}</>;
+  if (path === "/" && phase === "login") return <ShopFront />;
 
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
