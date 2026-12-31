@@ -383,6 +383,17 @@ export function cancelSale(saleId: string, reason: string): Promise<void> {
   });
 }
 
+/** Cancel every sale made today. Bills with a return or a later collection are skipped. */
+export function cancelTodaySales(reason: string): Promise<{ cancelled: number; skipped: number }> {
+  return safe(async () => {
+    const rows = check(await client().rpc("cancel_today_sales", { p_reason: reason })) as
+      | { cancelled: number; skipped: number }[]
+      | null;
+    const r = rows?.[0];
+    return { cancelled: Number(r?.cancelled ?? 0), skipped: Number(r?.skipped ?? 0) };
+  });
+}
+
 interface SaleRow {
   id: string;
   occurred_on: string;

@@ -45,6 +45,7 @@ function DayReport() {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= today ? asked : today;
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,7 +60,7 @@ function DayReport() {
     return () => {
       cancelled = true;
     };
-  }, [date]);
+  }, [date, reload]);
 
   const go = (d: string) => router.push(`/day/?date=${d}`);
   const n = data?.numbers;
@@ -248,6 +249,10 @@ function DayReport() {
             </section>
           )}
 
+          {date === today && active.length > 0 && (
+            <ClearToday count={active.length} total={sumOf(active, (s) => s.total)} onDone={() => setReload((r) => r + 1)} />
+          )}
+
           <p className="text-xs leading-relaxed text-slate-500">
             * লাভ মানে বিক্রির দাম থেকে মালের কেনা দাম বাদ দিলে যা থাকে। দোকান ভাড়া, কর্মচারীর বেতন, বিদ্যুৎ বিল এখানে ধরা নেই।
             বাকিতে বিক্রি করলেও বিক্রি আর লাভ এই দিনেই ধরা হয়।
@@ -266,5 +271,75 @@ function DayReport() {
         </>
       )}
     </div>
+  );
+}
+
+// "Start today again": cancels every sale made today after a clear warning.
+function ClearToday({ count, total, onDone }: { count: number; total: number; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState("");
+
+  async function run() {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await db.cancelTodaySales("আজকের সব বিক্রি মুছে নতুন করে শুরু");
+      setResult(
+        `${formatNum(r.cancelled)}টি বিল বাতিল হয়েছে।` +
+          (r.skipped > 0
+            ? ` ${formatNum(r.skipped)}টি বিল বাতিল করা যায়নি, কারণ সেগুলোতে মাল ফেরত বা বাকি আদায় হয়েছে। সেগুলো "বিক্রির খাতা" থেকে দেখুন।`
+            : ""),
+      );
+      setOpen(false);
+      onDone();
+    } catch (e) {
+      setError(bengaliError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-2 print:hidden">
+      {result && <p className="rounded-xl bg-emerald-50 p-3 font-medium text-emerald-900">{result}</p>}
+      {!open ? (
+        <button
+          onClick={() => {
+            setOpen(true);
+            setResult("");
+          }}
+          className="h-12 w-full rounded-2xl border-2 border-red-200 bg-white font-bold text-red-700"
+        >
+          🗑️ আজকের সব বিক্রি মুছে নতুন করে শুরু
+        </button>
+      ) : (
+        <div className="space-y-3 rounded-2xl border-2 border-red-300 bg-red-50 p-4">
+          <p className="text-lg font-bold text-red-800">সাবধান! আজকের সব বিক্রি বাতিল হবে</p>
+          <ul className="list-disc space-y-1 pl-5 text-red-900">
+            <li>
+              আজকের {formatNum(count)}টি বিল ({formatTaka(total)}) বাতিল হবে। আজকের বিক্রি, লাভ, নগদ আর বাকি ০ হয়ে যাবে।
+            </li>
+            <li>বিক্রি করা মাল আবার স্টকে ফিরে আসবে। গ্রাহকের বাকি থেকেও এই বিলগুলো মুছে যাবে।</li>
+            <li>বিলগুলো খাতায় &quot;বাতিল&quot; হিসেবে দেখা যাবে, কিন্তু আর ফিরিয়ে আনা যাবে না।</li>
+            <li>আজকের বাকি আদায়, মাল কেনা আর পুরনো দিনের হিসাব যেমন আছে তেমনই থাকবে।</li>
+          </ul>
+          {error && (
+            <p role="alert" className="rounded-xl bg-red-100 p-3 font-medium text-red-800">
+              {error}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setOpen(false)} disabled={busy} className="h-12 rounded-xl bg-white font-bold text-slate-700 shadow-sm">
+              না, থাক
+            </button>
+            <button onClick={run} disabled={busy} className="h-12 rounded-xl bg-red-600 font-bold text-white disabled:opacity-60">
+              {busy ? "মুছছে..." : "হ্যাঁ, সব মুছুন"}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

@@ -382,15 +382,34 @@ function ProductForm({
           ) : (
             <span className="flex h-20 w-20 items-center justify-center rounded-xl bg-blue-50 text-4xl">📷</span>
           )}
-          <label className="flex h-12 flex-1 cursor-pointer items-center justify-center rounded-xl bg-blue-50 font-bold text-blue-700">
-            ছবি তুলুন বা বাছুন
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => pickPhoto(e.target.files?.[0])}
-            />
-          </label>
+          <div className="grid flex-1 gap-2">
+            {/* capture="environment" opens the phone's back camera directly. */}
+            <label className="flex h-12 cursor-pointer items-center justify-center rounded-xl bg-blue-600 font-bold text-white">
+              📷 ক্যামেরায় ছবি তুলুন
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  pickPhoto(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <label className="flex h-12 cursor-pointer items-center justify-center rounded-xl bg-blue-50 font-bold text-blue-700">
+              🖼️ গ্যালারি থেকে বাছুন
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  pickPhoto(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </div>
         </div>
       </div>
 
